@@ -60,3 +60,16 @@ Limite : ces contrôles utilisent Chromium et des fenêtres embarquées de dimen
 - Les 20 tests automatiques précédents passent. Les changements de disposition sont contrôlés par les interactions et mesures de navigateur décrites ci-dessus.
 
 Limite inchangée : aucun essai sur iPhone physique ou Safari natif. Ces contrôles confirment les dispositions aux tailles testées, pas une certification sur tous les appareils.
+
+# Version 2 — 28 décembre 2026
+
+- Régression reproduite avant correction : des tronçons connectés présentés dans l’ordre A,C,B donnaient trois morceaux. Le nouveau moteur restitue un seul tracé sans arête ajoutée. Les vraies coupures restent séparées, y compris des coupures de 10 m. Un aller-retour déjà continu conserve ses deux passages.
+- Tests automatisés : projection, rayon, ordre des tronçons, embranchements, doublons, départ sur boucle, fermeture sur chemins existants, composition sans raccourci, absence de fausse intersection, bornes de calcul, couverture altimétrique, absence de montée entre morceaux indépendants, interpolation des altitudes, GPX séparés et symboles composites.
+- Contrôle dans Chromium sur la prévisualisation : carte, pictogrammes agrandis, filtre 5–10 km avec boucles, ouverture/fermeture de fiche, calcul et choix de variantes, modèle de terrain de secours et sauvegarde locale de boucle.
+- Composition réelle La Falise + Les Marais de la Dyle : trois variantes affichées d’environ 3,4 / 4,9 / 7,7 km, avec D+ estimés de 50 / 80 / 120 m lors du contrôle. Ces valeurs sont des observations datées des sources, pas des valeurs codées dans l’app.
+- GPX de la variante d’environ 7,7 km réellement téléchargé depuis le navigateur, puis lu comme XML : un segment, 244 points, 244 altitudes et trois repères de jonction. Roadbook HTML également téléchargé.
+- Couche Raquettes : 24 circuits affichés dans un rayon de 10 km autour du point d’essai public des Vosges (48, 6,9), dont Circuit du Brabant, L’Escargot Blanc et Les Balcons de La Bresse. Les autres disciplines hivernales sont filtrées. Le plafond de 100 résultats de la source reste signalé.
+- Contrôles de disposition dans des iframes à 390 × 844 et 320 × 568 : absence de débordement horizontal constatée. En détail développé, environ 303 px de carte à 390 × 844 et 204 px à 320 × 568. La carte et la fiche restent accessibles simultanément.
+- Le bouton de localisation affiche une position à la demande et une précision ; aucun suivi permanent n’est lancé.
+
+Limites : pas d’essai sur iPhone physique, Safari natif, GPS de terrain ou à l’intérieur de Komoot. Le fichier GPX et ses altitudes ont été contrôlés ; le comportement d’un recalcul dans Komoot dépend de cette application. Les pictogrammes spécialisés absents d’OSM ou non reproductibles conservent leur description/référence. Aucune vérification de balisage, enneigement, accès ou ouverture sur le terrain.

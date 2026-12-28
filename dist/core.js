@@ -1,8 +1,12 @@
+import {repairPaths,pathLength,rotateLoop,closeAlongSource,distance as edgeDistance} from './geometry.js?v=2.0.0';
+import {symbolDescription} from './symbols.js?v=2.0.0';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.0.0';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
   cycling: 'https://cycling.waymarkedtrails.org/api/v1',
-  mtb: 'https://mtb.waymarkedtrails.org/api/v1'
+  mtb: 'https://mtb.waymarkedtrails.org/api/v1',
+  snowshoe: 'https://slopes.waymarkedtrails.org/api/v1'
 };
 export function flavour(activity) { return activity === 'running' ? 'hiking' : activity; }
 export function mercator([lon,lat]) {
@@ -24,22 +28,7 @@ export function basesOf(route) {
   if (route.route_type==='base' && route.geometry?.coordinates) return [route];
   return [...(route.main||[]),...(route.ways||[])].flatMap(basesOf);
 }
-export function pathsOf(route) {
-  const legs=[]; let current=[];
-  for (const base of basesOf(route)) {
-    let points=base.geometry.coordinates.map(geographic);
-    if (!points.length) continue;
-    if (current.length) {
-      const last=current.at(-1);
-      if (haversine(last,points.at(-1))<haversine(last,points[0])) points.reverse();
-      if (haversine(last,points[0])>50) { legs.push(current); current=[]; }
-    }
-    if (current.length && haversine(current.at(-1),points[0])<.5) points=points.slice(1);
-    current.push(...points);
-  }
-  if (current.length) legs.push(current);
-  return legs;
-}
+export function pathsOf(route) { return repairPaths(basesOf(route).map(b=>b.geometry.coordinates.map(geographic))).paths; }
 export function closestPoint(center,paths) {
   let best={distance:Infinity,point:null};
   const cos=Math.cos(center[1]*Math.PI/180), scale=Math.PI/180*EARTH;
@@ -55,80 +44,52 @@ export function closestPoint(center,paths) {
   }
   return best;
 }
-const colors={red:'rouge',white:'blanc',yellow:'jaune',blue:'bleu',green:'vert',orange:'orange',brown:'brun',black:'noir',purple:'violet',grey:'gris'};
-export function markingText(tags={}) {
-  if (tags['symbol:fr']) return tags['symbol:fr'];
-  if (tags.symbol) return tags.symbol;
-  const osmc=tags['osmc:symbol'];
-  if (osmc) {
-    const [,bg,fg,text]=osmc.split(':');
-    const parts=(fg||'').split('_'), color=colors[parts[0]]||parts[0];
-    const shapes={bar:'Rectangle',stripe:'Bande',lower:'Bande',upper:'Bande',cross:'Croix',diamond:'Losange',triangle:'Triangle',circle:'Cercle',round:'Disque',dot:'Point',arrow:'Flèche',shell:'Coquille'};
-    let label=shapes[parts[1]]||'Marque';
-    let colorWord=color||colors[osmc.split(':')[0]]||'';
-    if (['Bande','Croix','Flèche','Coquille','Marque'].includes(label)) colorWord=({blanc:'blanche',vert:'verte',noir:'noire',brun:'brune',bleu:'bleue'})[colorWord]||colorWord;
-    if(/^(GR|GRP)\b/i.test(tags.ref||tags.name||'')) return `${tags.ref||tags.name} · ${(osmc.includes('yellow')?'jaune et rouge':'blanc et rouge')}`;
-    const background=bg?`sur fond ${colors[bg.split('_')[0]]||bg}${bg.endsWith('_round')?' rond':''}`:'';
-    return [label,colorWord,text?`« ${text} »`:'',background].filter(Boolean).join(' ');
-  }
-  if(tags['network:type']==='node_network') return `Points-nœuds${tags.ref?' '+tags.ref:''}`;
-  if(tags.signposted==='yes'||tags.trailblazed==='yes')return 'Signalisation indiquée dans la source';
-  return 'Type de balisage non renseigné';
-}
+export function markingText(tags={}) { return symbolDescription(tags); }
 export function makeRoute(summary,detail,center,kind='hiking') {
-  const tags=detail.tags||{}, paths=pathsOf(detail.route), nearest=closestPoint(center,paths);
+  const tags=detail.tags||{}, geometryAudit=repairPaths(basesOf(detail.route).map(b=>b.geometry.coordinates.map(geographic))), paths=geometryAudit.paths;
+  if(paths.length===1){if(tags.roundtrip==='yes'&&tags.oneway!=='yes'&&tags['oneway:foot']!=='yes'){const closed=closeAlongSource(paths[0]);paths[0]=closed.path;geometryAudit.retraced=closed.retraced;}paths[0]=rotateLoop(paths[0],center);geometryAudit.length=pathLength(paths[0]);geometryAudit.closed=edgeDistance(paths[0][0],paths[0].at(-1))<.5;}
+  const nearest=closestPoint(center,paths);
   const explicitNo=tags.signposted==='no'||tags.trailblazed==='no'||tags['osmc:symbol']==='none'||tags.state==='proposed'||tags.state==='abandoned'||tags.proposed==='yes';
-  const marked=!explicitNo&&Boolean(tags['osmc:symbol']||tags.symbol||tags['symbol:fr']||tags.signposted==='yes'||tags.trailblazed==='yes'||tags['network:type']==='node_network');
+  const marked=!explicitNo&&Boolean(tags['osmc:symbol']||tags.symbol||tags['symbol:fr']||tags.signposted==='yes'||tags.trailblazed==='yes'||tags['network:type']==='node_network'||kind==='snowshoe'&&tags.route==='piste'&&['hike','snowshoe'].includes(tags['piste:type']));
   const bases=basesOf(detail.route);
-  const length=Number(detail.official_length||detail.route?.length)||null;
-  const isContinuous=paths.length===1&&['yes','sorted'].includes(detail.linear||detail.route?.linear);
+  const originalLength=Number(detail.official_length||detail.route?.length)||null;
+  const length=geometryAudit.length||originalLength;
+  const isContinuous=geometryAudit.continuous;
   const first=paths[0]?.[0],last=paths.at(-1)?.at(-1);
   let loop=tags.roundtrip==='yes';
   let inferredLoop=false;
-  if(!('roundtrip' in tags)&&isContinuous&&first&&last&&length>300&&haversine(first,last)<60){loop=true;inferredLoop=true;}
+  if(!('roundtrip' in tags)&&isContinuous&&first&&last&&length>300&&haversine(first,last)<.5){loop=true;inferredLoop=true;}
   const surfaceLength={};let classified=0;
   for(const b of bases){const s=b.tags?.surface;if(s){surfaceLength[s]=(surfaceLength[s]||0)+(b.length||0);classified+=b.length||0;}}
   const dominantSurface=Object.entries(surfaceLength).sort((a,b)=>b[1]-a[1])[0]?.[0];
   const terrainLabels={asphalt:'Asphalte',paved:'Revêtu',unpaved:'Non revêtu',gravel:'Gravier',fine_gravel:'Gravier fin',ground:'Terre',dirt:'Terre',grass:'Herbe',cobblestone:'Pavés',concrete:'Béton',compacted:'Stabilisé',sand:'Sable',wood:'Bois'};
-  return {...summary,...detail,key:`${kind}:${summary.id}`,kind,tags,paths,bases,nearest,length,loop,inferredLoop,isContinuous,marked,
-    marking:markingText(tags),ascent:null,descent:null,profile:null,profileState:'idle',loadedAt:new Date().toISOString(),
+  return {...summary,...detail,key:`${kind}:${summary.id}`,kind,tags,paths,bases,nearest,length,originalLength,geometryAudit,loop,inferredLoop,isContinuous,marked,
+    marking:kind==='snowshoe'&&!tags['osmc:symbol']&&!tags.symbol?`Circuit hivernal${tags.ref?' · repère '+tags.ref:''} · forme du balisage non renseignée`:markingText(tags),ascent:null,descent:null,profile:null,profileState:'idle',loadedAt:new Date().toISOString(),
     surface:classified/(length||Infinity)>.5?(terrainLabels[dominantSurface]||dominantSurface):null};
 }
-export function buildProfile(route,data) {
-  if(!route.isContinuous||!data?.segments) return null;
-  const profile=[];let covered=0;
-  for (const b of route.bases) {
-    let samples=data.segments[String(b.id)]?.elevation;
-    if(!samples?.length)continue;
-    samples=[...samples];
-    const start=b.geometry.coordinates[0], a=samples[0], z=samples.at(-1);
-    if(Math.hypot(start[0]-z.x,start[1]-z.y)<Math.hypot(start[0]-a.x,start[1]-a.y))samples.reverse();
-    const sourceMax=Math.max(...samples.map(x=>x.pos));
-    const reversed=samples[0].pos>samples.at(-1).pos;
-    for(const p of samples){if(Number.isFinite(p.ele)&&p.ele>-500&&p.ele<9000)profile.push({distance:(b.start||0)+(reversed?sourceMax-p.pos:p.pos),elevation:p.ele,point:geographic([p.x,p.y])});}
-    covered+=b.length||0;
-  }
-  const mappedLength=Number(route.route?.length)||route.length;
-  if(profile.length<3||covered/mappedLength<.98)return null;
-  profile.sort((a,b)=>a.distance-b.distance);
-  let up=0,down=0,anchor=profile[0].elevation;
-  for(const p of profile.slice(1)){const d=p.elevation-anchor;if(Math.abs(d)>=3){if(d>0)up+=d;else down-=d;anchor=p.elevation;}}
-  return {points:profile,ascent:Math.round(up/10)*10,descent:Math.round(down/10)*10,min:Math.min(...profile.map(p=>p.elevation)),max:Math.max(...profile.map(p=>p.elevation))};
-}
+export function buildProfile(route,data) { return sourceProfile(route,data); }
 export function filterRoutes(routes,filters) {
   return routes.filter(r=>{
     if(!r.paths.length||r.nearest.distance>filters.radius*1000)return false;
     if(filters.marked&&!r.marked)return false;
     if(filters.loops&&!r.loop)return false;
     if(!filters.longroutes&&['INT','NAT'].includes(r.group))return false;
-    if(filters.length!=='all'){const [lo,hi]=filters.length.split('-').map(Number);if(r.length===null||r.length<lo*1000||r.length>=hi*1000)return false;}
-    if(filters.ascent!=='all'){const [lo,hi]=filters.ascent.split('-').map(Number);if(r.ascent===null||r.ascent<lo||r.ascent>=hi)return false;}
+    if(filters.length!=='all'){const [lo,hi]=filters.length.split('-').map(Number);if(r.length===null||r.length<lo*1000||r.length>hi*1000)return false;}
+    if(filters.ascent!=='all'){const [lo,hi]=filters.ascent.split('-').map(Number);if(r.ascent===null){if(!filters.includeUnknownAscent)return false;}else if(r.ascent<lo||r.ascent>hi)return false;}
     return true;
   });
 }
 export function escapeHTML(value) { return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
 export function safeURL(value) {try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)?u.href:null;}catch{return null;}}
-export function toGPX(route) {
-  const e=escapeHTML,segments=route.paths.map(p=>`<trkseg>${p.map(c=>`<trkpt lat="${c[1].toFixed(7)}" lon="${c[0].toFixed(7)}"/>`).join('')}</trkseg>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Balise" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${e(route.name)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright><link href="https://www.openstreetmap.org/relation/${route.id}"/></metadata><trk><name>${e(route.name)}</name><desc>${e(route.marking)}. Données OpenStreetMap via Waymarked Trails. Balisage non vérifié sur le terrain.</desc>${segments}</trk></gpx>`;
+export function toGPX(route,{pathIndex=null}={}) {
+  const e=escapeHTML,paths=route.paths||[];
+  if(pathIndex===null&&paths.length!==1)throw new Error('Ce parcours contient plusieurs morceaux discontinus. Exportez chaque morceau séparément.');
+  const selected=pathIndex===null?[0]:[pathIndex];
+  if(selected.some(i=>!paths[i]||paths[i].length<2))throw new Error('Tracé vide.');
+  const name=(route.name||route.ref||'Parcours')+(pathIndex===null?'':` — morceau ${pathIndex+1}`);
+  const segments=selected.map(index=>{let along=0;return '<trkseg>'+paths[index].map((c,i)=>{if(i)along+=edgeDistance(paths[index][i-1],c);const altitude=altitudeAt(route.profile,index,along);return `<trkpt lat="${c[1].toFixed(7)}" lon="${c[0].toFixed(7)}">${Number.isFinite(altitude)?`<ele>${altitude.toFixed(1)}</ele>`:''}</trkpt>`;}).join('')+'</trkseg>';}).join('');
+  const junctions=(route.junctions||[]).map(j=>`<wpt lat="${j.point[1].toFixed(7)}" lon="${j.point[0].toFixed(7)}"><name>${e(j.name)}</name><desc>${e(j.marking)} · km ${(j.distance/1000).toFixed(2)}</desc></wpt>`).join('');
+  const sources=route.sourceRoutes||[{id:route.id,kind:route.kind}];
+  const sourceLinks=sources.filter(x=>/^\d+$/.test(String(x.id))).map(x=>`<link href="https://www.openstreetmap.org/relation/${x.id}"/>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Balise" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${e(name)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>${sourceLinks}</metadata>${junctions}<trk><name>${e(name)}</name><desc>${e(route.marking)}. Données OpenStreetMap via Waymarked Trails. Balisage non vérifié sur le terrain.${route.profile?' Altitudes estimées : '+e(route.profile.source)+'.':''}</desc>${segments}</trk></gpx>`;
 }

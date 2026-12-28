@@ -1,72 +1,89 @@
-# Balise
+# Balise — version 2
 
-Carte de découverte de parcours balisés, sans compte propre à l’application, sans API payante et sans serveur applicatif. Interface en français, adaptée aux téléphones.
+Carte de découverte de parcours balisés, application statique en français, sans compte applicatif et sans API payante pour l’usage personnel non commercial.
 
 **Site : https://cgi-1991.github.io/balise/**  
 **Code : https://github.com/CGI-1991/balise**
 
-## Modifier et publier
+## Explorer
 
-Le code du site est dans `dist/` : `index.html` pour la page, `app.js` pour les interactions, `core.js` pour les calculs et les données, `compat.js` pour la compatibilité et le cache, et les fichiers CSS pour la présentation. `vendor/` contient Leaflet avec sa licence. `tests/` contient les tests automatiques.
+Rechercher un lieu ou déplacer la carte puis choisir **Rechercher ici**. Les déplacements et touchers sur une zone vide ne relancent plus la recherche. Un toucher sur un tronçon partagé ouvre le choix des parcours proches ; les vignettes de balisage s’espacent selon le zoom. Sélectionner une fiche pour consulter le tracé et le relief. Sur téléphone, la carte reste visible au-dessus de la fiche courte ou détaillée ; fermer la fiche restitue la liste et sa position.
 
-Pour une petite modification, ouvrir un fichier sur GitHub, cliquer sur le crayon, modifier puis enregistrer sur `main`. Le workflow `.github/workflows/pages.yml` vérifie le JavaScript et les tests, puis publie uniquement `dist/` sur GitHub Pages. L'onglet **Actions** permet de suivre le résultat. Une publication qui échoue laisse la dernière version réussie en ligne.
+- **Rando / trail** utilise les parcours pédestres d’OpenStreetMap : cela ne certifie pas leur praticabilité en trail.
+- **Raquettes** utilise la couche hivernale Waymarked Trails, en conservant les relations `piste:type=hike` et l’ancienne valeur `snowshoe`. Aucun itinéraire n’est inventé lorsque la zone est peu renseignée. Les fermetures, l’enneigement et les risques locaux ne sont pas contrôlés.
+- Vélo et VTT conservent leurs sources dédiées. Une liaison points-nœuds reste identifiée comme telle.
+- Les filtres distance et D+ ont deux curseurs et des champs numériques. Le maximum est inclusif. Les extrémités « 200 + km » et « 6 000 + m » signifient l’absence de plafond pour l’exploration. Les D+ inconnus peuvent être conservés ou exclus explicitement.
+- Forme, continuité, réseau, revêtement dominant connu, difficulté renseignée, gestionnaire et recherche par nom/référence complètent les filtres. Une information manquante reste « non renseignée », sans déduction de facilité ou d’accessibilité.
 
-Pour travailler localement :
+## Composer une boucle
+
+1. Dans **Explorer**, utiliser le bouton **+** de deux ou trois parcours partageant réellement des tronçons.
+2. Ouvrir **Ma boucle** et, si souhaité, choisir le départ sur la carte.
+3. Choisir **Proposer mes boucles**. L’app propose jusqu’à trois variantes, dans l’intervalle de distance choisi. Les profils sont calculés puis le filtre D+ est appliqué aux variantes calculées.
+4. Sélectionner une variante pour voir le tracé complet, coloré par balisage, et les repères numérotés des changements. Toucher une ligne du roadbook cadre le morceau correspondant.
+5. Exporter le GPX et le roadbook HTML ou enregistrer la boucle sur cet appareil.
+
+Les variantes sont des cycles du graphe des chemins sélectionnés, et non une fusion des fichiers bout à bout. Les seules intersections visuelles des lignes ne créent pas de jonction. La recherche est bornée (60 000 arêtes source, 7 000 visites de recherche de cycles, jusqu’à trois résultats et 200 km) et n’est pas exhaustive. Un accès à la boucle peut être repris à l’aller et au retour, exclusivement sur les chemins des sources ; sa distance est incluse et indiquée. Les parcours imposant explicitement un sens unique ne sont pas combinés par cette version.
+
+Les jonctions reposent sur les coordonnées des données cartographiques ; elles ne certifient ni les restrictions d’accès ni la praticabilité sur place. Les sens non renseignés ne sont pas inférés. Les boucles enregistrées (10 au maximum) restent dans le stockage de ce navigateur : ni compte ni synchronisation entre appareils. Pour partager une composition, transmettre son GPX et son roadbook. Le hash de la page ne contient pas la géométrie des compositions.
+
+## GPX et continuité
+
+Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Il ne relie pas deux extrémités par une ligne droite pour masquer une coupure. Une boucle déclarée peut être refermée uniquement en reprenant des chemins présents dans les données ; cette reprise est signalée.
+
+Lorsqu’un parcours reste constitué de plusieurs morceaux, l’export global est refusé et chaque morceau peut être téléchargé séparément. Cela évite de transmettre à une application qui concatène les segments un GPX donnant des diagonales entre des composants indépendants.
+
+Les GPX continus contiennent **une trace avec un seul segment**, les altitudes disponibles et, pour une composition, des points de repère de changement de balisage. Dans Komoot, privilégier l’import du **tracé d’origine** : un recalcul par Komoot peut modifier l’itinéraire. L’intégrité du fichier ne garantit pas le comportement de tous les modes d’import des autres applications.
+
+## Relief
+
+Le profil est échantillonné dans l’ordre du tracé réparé, séparément pour chaque morceau. Source prioritaire : les échantillons de terrain de Waymarked Trails. Sur sélection, export ou demande explicite, un secours utilise **Copernicus GLO-90 / Open-Meteo**, par lots d’au plus 100 coordonnées, avec au plus environ 800 intervalles par tracé et mise en cache des réponses. Sa résolution de 90 m limite la précision des petites variations de terrain.
+
+Les profils partiels restent visibles avec leur couverture. Le D+ global reste absent si moins de 98 % de la longueur est couverte. Les cumuls utilisent un seuil de 5 m et un arrondi à 10 m ; les morceaux ne créent pas de montée artificielle entre leurs altitudes respectives. Aucune valeur manquante n’est remplacée par zéro. Le modèle de secours dépend du réseau et de sa disponibilité.
+
+## GPS et roadbook
+
+**Ma position GPS** ajoute la position et un cercle de précision sans remplacer la zone de recherche ni le parcours sélectionné. La position est datée et s’actualise uniquement sur nouvelle demande. L’autorisation du navigateur est nécessaire. Cette version ne propose ni suivi permanent, ni alerte de sortie, ni instructions virage par virage.
+
+Le roadbook HTML garde le schéma du parcours complet, les couleurs des morceaux, les kilomètres et les changements de balisage, ainsi que le relief disponible. Il fonctionne sans fond de carte et sans connexion ; les symboles OSM standards sont intégrés en SVG. Un pictogramme spécialisé ne disposant pas de rendu local peut dépendre de l’image Waymarked Trails ; sa référence et sa description textuelle restent présentes.
+
+## Sources et limites
+
+- Itinéraires et balisages : **© contributeurs OpenStreetMap, ODbL 1.0**, via [Waymarked Trails](https://waymarkedtrails.org). Les symboles standards sont générés depuis [`osmc:symbol`](https://wiki.openstreetmap.org/wiki/Key:osmc:symbol), avec formes superposées et texte. Les autres symboles peuvent utiliser le rendu de la source. Une forme non reconnue n’est pas remplacée par une autre balise supposée.
+- Fond de carte : tuiles OpenStreetMap, affichage normal, attribution visible, cache HTTP, aucune prélecture ni téléchargement de zone. [Politique des tuiles](https://operations.osmfoundation.org/policies/tiles/).
+- Recherche de lieux : [Open-Meteo / GeoNames](https://open-meteo.com/en/docs/geocoding-api), uniquement sur soumission, au plus cinq résultats, réponses mises en cache.
+- Relief de secours : [Copernicus GLO-90 / Open-Meteo](https://open-meteo.com/en/docs/elevation-api), usage personnel non commercial sans clé.
+- Leaflet 1.9.4, BSD 2-Clause, distribué dans `dist/vendor/` avec sa licence.
+
+Cent itinéraires au maximum sont renvoyés par requête Waymarked Trails ; les grandes zones ne sont donc pas exhaustives. Les détails sont chargés quarante par quarante. Pour les raquettes, la limite de la couche hivernale peut inclure d’autres sports qui sont ensuite exclus. Les distances affichées correspondent à la géométrie reconstruite ; la longueur annoncée par la source reste dans les détails. Distance jusqu’au tracé et accès proposé ne désignent pas nécessairement un parking ou le départ officiel.
+
+Les réponses sont mises en cache dans IndexedDB pendant sept jours ; le refus du stockage n’empêche pas l’exploration en ligne. L’extrait `dist/data/genappe.json` n’est utilisé qu’à proximité immédiate de son centre, dans un rayon de 10 km et pendant sept jours. Un extrait périmé n’alimente plus le cache des détails. Le renouvellement par `scripts/fetch-seed.py` est une action volontaire, pas une collecte planifiée.
+
+## Développer et publier
+
+Le site est dans `dist/`, sans compilation ni dépendance npm. Node.js **22 ou plus récent** suffit aux contrôles et au serveur local :
 
 ```bash
 git clone https://github.com/CGI-1991/balise.git
 cd balise
 npm run check
-python3 -m http.server 8000 --directory dist
+npm run dev
 ```
 
-Ouvrir http://localhost:8000. Node.js 22 ou plus récent sert aux contrôles ; Python 3 sert ici uniquement au serveur local. Aucun `npm install` n'est nécessaire. Dans Codex, sélectionner ce dépôt et demander les changements ; le déploiement suit les commits intégrés à `main`.
+Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès `file://` ne charge pas les modules JavaScript : utiliser HTTP ou HTTPS.
 
-Cette copie est indépendante de l'ancien hébergement ChatGPT Sites : ses modifications ne se synchronisent pas avec celui-ci. La première visite sur le nouveau domaine utilise un nouveau cache de navigateur ; l'ancien cache n'est pas transféré. Les anciens liens de parcours peuvent être repris en gardant leur partie après `#` derrière la nouvelle adresse du site.
+| Fichier | Rôle |
+| --- | --- |
+| `dist/app.js` | Carte, recherche, navigation, filtres, cache et GPS |
+| `dist/core.js` | Données des parcours, filtres de base et export GPX |
+| `dist/geometry.js` | Réparation, connectivité, parcours de graphe |
+| `dist/composer.js` | Cycles, variantes et changements de balisage |
+| `dist/elevation.js` | Échantillonnage, profils, altitudes et cumuls |
+| `dist/symbols.js` | Lecture et représentation des symboles OSM |
+| `dist/panels.js` | Fiches, graphiques et roadbooks HTML |
+| `dist/v2.css` | Présentation des nouvelles commandes et des vues mobiles |
+| `tests/` | Régressions sur continuité, composition, relief et exports |
 
-## Utilisation
+Une modification intégrée à `main` déclenche le workflow `.github/workflows/pages.yml` : vérifications, tests, puis publication de `dist/` sur GitHub Pages. Les tâches sont bornées à cinq minutes et l’artefact de publication conservé un jour. Une publication en échec laisse la dernière version réussie en ligne. Cette copie GitHub est indépendante de l’ancien hébergement ChatGPT Sites.
 
-Ouvrir le site, cliquer sur un lieu ou utiliser la recherche, choisir un rayon et une activité. Les filtres portent sur la distance totale, le dénivelé connu, les boucles et la présence d’une indication de balisage. Cliquer sur un tracé ou une fiche. Les fiches HTML téléchargées se consultent sans Internet ; leur tracé est schématique, sans fond de carte. L’export GPX est facultatif.
-
-## Hébergement
-
-Le dossier `dist/` contient un site statique sans compilation ni dépendance npm. Il fonctionne sur tout hébergement statique HTTPS, notamment GitHub Pages. Un accès via `file://` ne permet pas de charger les modules JavaScript : utiliser un hébergement HTTP.
-
-L’application dépend de services publics gratuits : fond OpenStreetMap, API Waymarked Trails et recherche de lieux Open-Meteo / GeoNames. Pas de clé ni compte supplémentaire. Une disponibilité permanente n’est pas garantie par ces services. Le lien facultatif pour rejoindre un accès ouvre Google Maps, sans l’intégrer dans l’application.
-
-## Données et limites
-
-- Itinéraires, longueurs, balisages et profils : OpenStreetMap via Waymarked Trails. Réutilisation des données sous ODbL 1.0. Attribution et liens présents dans l’interface, les exports GPX et les fiches.
-- Le jeu initial `dist/data/genappe.json` est un petit extrait daté obtenu de la même API pour une ouverture immédiate. Il sert uniquement au voisinage exact du centre de Genappe et pour un rayon de 10 km maximum, pendant sept jours ; ensuite la source en ligne est interrogée. Les autres zones sont interrogées à la demande.
-- « Balisage renseigné » signifie un symbole, une description ou une indication explicite de signalisation dans OSM. Cela ne garantit ni entretien ni contrôle récent. Un simple numéro de référence ne suffit pas. Les parcours proposés ou explicitement non balisés sont exclus du filtre par défaut.
-- La sélection de la zone utilise une boîte englobante, puis la distance réelle au segment de parcours pour filtrer le rayon. Les fiches indiquent la distance au tracé, pas au départ officiel. L’accès proposé n’est ni un parking ni une garantie d’accès routier.
-- Au plus 100 itinéraires sont renvoyés par requête Waymarked Trails. L’interface l’indique quand la limite est atteinte. Quarante fiches sont chargées à la fois, puis les suivantes à la demande. Les grandes traversées sont masquées par défaut.
-- Les profils suivent l’ordre des tronçons du parcours. Ils sont masqués si la géométrie n’est pas continue ou si moins de 98 % de sa longueur est couverte. Le D+ est une estimation issue du modèle de terrain de Waymarked Trails, avec seuil de 3 m et arrondi à 10 m. Les données manquantes ne deviennent pas zéro.
-- Les profils des 16 parcours les plus proches sont chargés progressivement ; un filtre D+ ou un tri D+ déclenche le chargement des profils des autres fiches chargées. Les profils de plus de 150 km ne sont pas calculés.
-- « Course » utilise les itinéraires pédestres : ce n’est pas une certification trail. Les liaisons points-nœuds cyclables sont identifiées comme liaisons et ne sont pas présentées comme boucles complètes.
-- Les données consultées sont mises en cache dans IndexedDB pendant sept jours. Aucun compte, publicité ou outil de mesure d’audience. La géolocalisation n’est demandée qu’après action de l’utilisateur.
-
-## Services et règles d’usage
-
-- Tuiles OpenStreetMap : affichage normal, attribution visible, cache HTTP du navigateur, aucune prélecture ni téléchargement de zone. Politique : https://operations.osmfoundation.org/policies/tiles/
-- Open-Meteo / GeoNames : recherche uniquement sur soumission explicite, résultats mis en cache et cinq résultats au maximum. Usage personnel non commercial, sans clé : https://open-meteo.com/en/docs/geocoding-api
-- API : https://github.com/waymarkedtrails/waymarkedtrails-api
-- Leaflet 1.9.4, BSD 2-Clause, distribué localement dans `dist/vendor/` avec sa licence.
-
-## Vérification
-
-`npm run check` : syntaxe JavaScript et tests de projection, géométrie, rayon, balisage, valeurs manquantes, profil et export GPX. Aucun paquet à installer. Les contrôles navigateur portent sur les recherches, filtres, fiches, profils et exports. Les observations détaillées sont conservées dans `VALIDATION.md`.
-
-Le script `scripts/fetch-seed.py` permet de renouveler volontairement le petit extrait initial. Ce n’est pas une collecte automatique récurrente.
-
-
-## Utilisation sur smartphone
-
-En écran étroit, faites défiler la page à un doigt ; utilisez deux doigts pour zoomer/déplacer la carte ou les boutons de zoom. « Voir les parcours » rejoint la liste, et « Carte » revient au tracé. Les fiches s’ouvrent au-dessus de la page, avec défilement interne ; leur fermeture restitue votre position. Les champs sont dimensionnés pour éviter le zoom automatique des navigateurs iOS. La consultation continue de fonctionner si le stockage local est refusé, sous réserve de l’accès aux données en ligne.
-
-
-## Carte et fiche simultanées
-
-Sur téléphone, sélectionner un parcours affiche sa fiche courte sous la carte. « Afficher les détails » ouvre les informations, « Réduire la fiche » rend davantage de place à la carte, et la croix restitue la liste. La carte peut être déplacée à un doigt pendant la consultation d’un parcours ; un toucher sur une zone vide n’y modifie pas la zone de recherche. Hors sélection, le défilement de page reste à un doigt et le déplacement de la carte à deux doigts.
-
-Sur PC, les réglages sont regroupés sur trois lignes. Les filtres détaillés s’ouvrent en panneau flottant et n’enlèvent pas de hauteur à la liste.
+Les observations de contrôle et les limites de vérification figurent dans `VALIDATION.md`.
