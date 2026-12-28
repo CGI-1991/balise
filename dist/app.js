@@ -1,12 +1,15 @@
-import {shapeLabel} from './shape.js?v=2.2.0';
-import {saveSettings,loadSettings} from './preferences.js?v=2.2.0';
-import {createMobileNavigation} from './navigation.js?v=2.2.0';
-import {joiningRoutes,composeLoops,PIECE_COLOURS} from './composer.js?v=2.2.0';
-import {distance as geoDistance,pathLength} from './geometry.js?v=2.2.0';
-import {samplePaths,makeProfile} from './elevation.js?v=2.2.0';
-import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.2.0';
-import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.2.0';
-import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.2.0';
+import {editTrip,locate} from './outing.js?v=2.3.0';
+import {favorites,writeFavorite} from './favorites.js?v=2.3.0';
+import {createFollow} from './follow.js?v=2.3.0';
+import {shapeLabel} from './shape.js?v=2.3.0';
+import {saveSettings,loadSettings} from './preferences.js?v=2.3.0';
+import {createMobileNavigation} from './navigation.js?v=2.3.0';
+import {joiningRoutes,composeLoops,PIECE_COLOURS} from './composer.js?v=2.3.0';
+import {distance as geoDistance,pathLength} from './geometry.js?v=2.3.0';
+import {samplePaths,makeProfile} from './elevation.js?v=2.3.0';
+import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.3.0';
+import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.3.0';
+import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.3.0';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const number=(n,d=0)=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:d}).format(n);
@@ -61,12 +64,19 @@ L.control.zoom({position:'topleft'}).addTo(map);
 const tile=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
 tile.on('tileerror',()=>{$('#map-warning').hidden=false;});tile.on('tileload',()=>{$('#map-warning').hidden=true;});
 const routeLayers=L.layerGroup().addTo(map);
+const edits=new WeakMap(),arrows=L.layerGroup().addTo(map);
+let movingStart=false,pinned=null;
+const follow=createFollow({map,leaflet:L,notify:showToast,restore:()=>{
+  map.invalidateSize({pan:false});fitSelection();refreshSymbols();$('#follow-start')?.focus({preventScroll:true});
+}});
 const circle=L.circle([state.center[1],state.center[0]],{radius:state.radius*1000,color:'#4b8260',weight:1.3,dashArray:'6 7',fillColor:'#85b888',fillOpacity:.07,interactive:false}).addTo(map);
 const centerMarker=L.marker([state.center[1],state.center[0]],{icon:L.divIcon({className:'',html:'<div class="zone-marker"></div>',iconSize:[16,16],iconAnchor:[8,8]}),interactive:false}).addTo(map);
 map.on('click',event=>pickMap(event.latlng));
+map.on('contextmenu',event=>pickStart(event.latlng));
+map.on('moveend zoomend',drawArrows);
 $('#center-zone').addEventListener('click',()=>{if(compactViewport.matches&&state.selected&&selectedLayer)fitSelection();else map.fitBounds(circle.getBounds(),{padding:[35,35],maxZoom:13});});
 let resizeFrame;
-function fitSelection(){if(!selectedLayer?.getBounds().isValid())return;const size=map.getSize();map.fitBounds(selectedLayer.getBounds(),routeFitPadding(compactViewport.matches,compactViewport.matches?size.x:innerWidth,compactViewport.matches?size.y:innerHeight));}
+function fitSelection(){if(follow.active||!selectedLayer?.getBounds().isValid())return;const size=map.getSize();map.fitBounds(selectedLayer.getBounds(),routeFitPadding(compactViewport.matches,compactViewport.matches?size.x:innerWidth,compactViewport.matches?size.y:innerHeight));}
 function syncMapSize(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{map.invalidateSize({pan:false,debounceMoveend:true});if(compactViewport.matches&&state.selected&&detailLocked)fitSelection();});}
 if('ResizeObserver' in window)new ResizeObserver(syncMapSize).observe($('#map'));
 if('ResizeObserver' in window)new ResizeObserver(()=>{if(compactViewport.matches&&!$('#detail').hidden)updateSheetHeight();}).observe($('#detail'));
@@ -98,11 +108,15 @@ function persist(){
     saveSettings(localStorage,byId,zone.toString());
   }catch{}
 }
-function updateHash(){persist();const p=new URLSearchParams({lat:state.center[1].toFixed(5),lon:state.center[0].toFixed(5),r:state.radius,sport:state.activity,place:state.label});if(state.selected)p.set('id',state.selected);history.replaceState(history.state,'','#'+p);}
+function updateHash(){persist();const p=new URLSearchParams({lat:state.center[1].toFixed(5),lon:state.center[0].toFixed(5),r:state.radius,sport:state.activity,place:state.label});if(state.selected&&!pinned&&/^\d+$/.test(state.selected))p.set('id',state.selected);history.replaceState(history.state,'','#'+p);}
 const symbolLayers=L.layerGroup().addTo(map),junctionLayers=L.layerGroup().addTo(map);
-function routeByID(id){return state.routes.find(r=>String(r.id)===String(id))||variants.find(r=>String(r.id)===String(id));}
+function routeByID(id){
+  const original=sourceRoute(id);return edits.get(original)||original;
+}
+function sourceRoute(id){if(pinned&&String(pinned.id)===String(id))return pinned;return state.routes.find(r=>String(r.id)===String(id))||variants.find(r=>String(r.id)===String(id));}
 function routeColour(r,i=0){const chosen=[...basket.keys()].indexOf(r.key);if((matching||activeMode==='compose')&&chosen>=0)return PIECE_COLOURS[chosen];return ({red:'#bc343b',blue:'#226fae',green:'#287a54',yellow:'#a27f12',orange:'#c25e21',purple:'#8552a3',white:'#526b64',black:'#333'})[r.tags['osmc:symbol']?.split(':')[0]]||['#287a54','#4a855d','#236457','#6c8c42'][i%4];}
 function mapChoice(id){
+  if(follow.active)return;
   const route=routeByID(id);if(!route)return;
   if(matching&&state.selected)return;
   if(!matching)return selectRoute(id);
@@ -111,6 +125,8 @@ function mapChoice(id){
   if(basket.size>=2)calculateLoops(true);
 }
 function pickMap(latlng){
+  if(follow.active)return;
+  if(movingStart)return pickStart(latlng);
   if(pickingDeparture){variants=[];compositionDeparture=[latlng.lng,latlng.lat];pickingDeparture=false;$('#set-departure').classList.remove('active');showToast('Départ choisi. Calculez vos variantes.');renderComposer();if(compactViewport.matches)mobile?.navigate('compose');return;}
   if(matching&&state.selected)return;
   const point=[latlng.lng,latlng.lat],pixel=map.latLngToContainerPoint(latlng),near=(matching?matchOptions:filtered()).map(r=>({r,near:closestPoint(point,r.paths)})).filter(x=>{const p=map.latLngToContainerPoint([x.near.point?.[1]||0,x.near.point?.[0]||0]);return p.distanceTo(pixel)<=14;}).sort((a,b)=>a.near.distance-b.near.distance);
@@ -119,7 +135,7 @@ function pickMap(latlng){
   $('#close-picker').onclick=()=>box.hidden=true;$$('[data-pick-route]').forEach(b=>b.onclick=()=>{box.hidden=true;mapChoice(b.dataset.pickRoute);});
 }
 function refreshSymbols(){
-  symbolLayers.clearLayers();const occupied=[],selected=routeByID(state.selected),list=selected?.pieces?selected.pieces.map(p=>({...p,paths:[p.points],id:selected.id})):matching?matchOptions:activeMode==='compose'?[...basket.values()]:filtered();
+  symbolLayers.clearLayers();if(follow.active)return;const occupied=[],selected=routeByID(state.selected),list=selected?.pieces?selected.pieces.map(p=>({...p,paths:[p.points],id:selected.id})):selected?[selected]:matching?matchOptions:activeMode==='compose'?[...basket.values()]:filtered();
   for(const r of list){if(selected&&selected.kind!=='composite'&&r.id!==selected.id)continue;const path=[...r.paths].sort((a,b)=>b.length-a.length)[0];if(!path?.length)continue;const bounds=map.getBounds(),size=map.getSize();
     const visible=path.filter(c=>{
       if(!bounds.contains([c[1],c[0]]))return false;
@@ -129,7 +145,7 @@ function refreshSymbols(){
     for(const t of [.5,.25,.75,.1,.9]){p=visible[Math.floor(visible.length*t)];xy=map.latLngToContainerPoint([p[1],p[0]]);
       if(!occupied.some(q=>Math.abs(q.x-xy.x)<44&&Math.abs(q.y-xy.y)<44))break;xy=null;}
     if(!xy)continue;occupied.push(xy);if(occupied.length>30)break;
-    L.marker([p[1],p[0]],{icon:L.divIcon({className:'map-symbol',html:symbol(r),iconSize:[44,44],iconAnchor:[22,22]}),keyboard:true,title:(matching&&!state.selected?'Combiner avec ':'')+r.name}).on('click',event=>pickingDeparture?pickMap(event.latlng):mapChoice(r.id)).addTo(symbolLayers);
+    L.marker([p[1],p[0]],{icon:L.divIcon({className:'map-symbol',html:symbol(r),iconSize:[44,44],iconAnchor:[22,22]}),keyboard:true,title:(matching&&!state.selected?'Combiner avec ':'')+r.name}).on('click',event=>movingStart||pickingDeparture?pickMap(event.latlng):mapChoice(r.id)).addTo(symbolLayers);
   }
 }
 map.on('zoomend moveend',refreshSymbols);
@@ -268,8 +284,10 @@ function unlockDetail(restoreFocus=true){
   $('#detail').removeAttribute('aria-modal');$('#detail').removeAttribute('role');window.scrollTo(0,modalScroll);
   if(restoreFocus&&modalFocus?.isConnected)modalFocus.focus({preventScroll:true});
 }
-function closeDetail(){mobile?.detailClosed();state.selected=null;state.sheetExpanded=false;$('#detail').hidden=true;if(selectedLayer){map.removeLayer(selectedLayer);selectedLayer=null;}if(accessMarker){map.removeLayer(accessMarker);accessMarker=null;}if(profileMarker){map.removeLayer(profileMarker);profileMarker=null;}junctionLayers.clearLayers();unlockDetail();syncTouchMode();render();updateHash();}
+function closeDetail(){follow.stop(false);setStartPicking(false);arrows.clearLayers();pinned=null;mobile?.detailClosed();state.selected=null;state.sheetExpanded=false;$('#detail').hidden=true;if(selectedLayer){map.removeLayer(selectedLayer);selectedLayer=null;}if(accessMarker){map.removeLayer(accessMarker);accessMarker=null;}if(profileMarker){map.removeLayer(profileMarker);profileMarker=null;}junctionLayers.clearLayers();unlockDetail();syncTouchMode();render();updateHash();}
 async function selectRoute(id,fit=true){
+  follow.stop(false);setStartPicking(false);
+  if(pinned&&String(pinned.id)!==String(id))pinned=null;
   const route=routeByID(id);if(!route)return;
   $('#map-picker').hidden=true;
   const opening=$('#detail').hidden||String(state.selected)!==String(route.id);
@@ -277,16 +295,29 @@ async function selectRoute(id,fit=true){
   mobile?.detailOpened(route.id);state.selected=route.id;$('#detail').hidden=false;$('#detail').scrollTop=0;renderDetail(route);render();updateHash();
   lockDetail();if(opening)$(compactViewport.matches?'#sheet-toggle':'#close-detail').focus({preventScroll:true});
   if(selectedLayer)map.removeLayer(selectedLayer);if(accessMarker)map.removeLayer(accessMarker);
-  selectedLayer=L.featureGroup((route.pieces||route.paths.map(points=>({points,color:routeColour(route)}))).map(p=>L.polyline(p.points.map(c=>[c[1],c[0]]),{color:p.color,weight:6,opacity:1,bubblingMouseEvents:false}))).addTo(map);
+  selectedLayer=L.featureGroup((route.pieces||route.paths.map(points=>({points,color:routeColour(route)}))).map(p=>L.polyline(p.points.map(c=>[c[1],c[0]]),{color:p.color,weight:6,opacity:1,bubblingMouseEvents:false}).on('click',ev=>{if(movingStart)pickStart(ev.latlng);}))).addTo(map);
   junctionLayers.clearLayers();(route.junctions||[]).forEach((j,i)=>L.marker([j.point[1],j.point[0]],{icon:L.divIcon({className:'junction-marker',html:String(i+1),iconSize:[24,24],iconAnchor:[12,12]}),title:j.name}).bindTooltip(`${i+1} · ${j.name}`).addTo(junctionLayers));
-  if(route.nearest.point){const p=route.nearest.point;accessMarker=L.marker([p[1],p[0]],{icon:L.divIcon({className:'',html:'<span class="access-marker">A</span>',iconSize:[27,27],iconAnchor:[13,13]})}).addTo(map).bindTooltip('Accès au tracé proposé');}
-  syncTouchMode();if(fit)fitSelection();
+  const showStart=route.paths.length===1;
+  if(route.nearest.point){const p=showStart?route.paths[0][0]:route.nearest.point;accessMarker=L.marker([p[1],p[0]],{icon:L.divIcon({className:'',html:`<span class="access-marker">${showStart?'D':'A'}</span>`,iconSize:[27,27],iconAnchor:[13,13]})}).addTo(map).bindTooltip(showStart?'Départ du tracé':'Accès au tracé proposé');}
+  syncTouchMode();if(fit)fitSelection();drawArrows();
   await fetchProfile(route,{fallback:true});
 }
 function renderDetail(r){
   if(String(state.selected)!==String(r.id))return;const el=$('#detail'),scroll=el.scrollTop,focused=el.contains(document.activeElement)?document.activeElement.id:null;
-  el.innerHTML=panelHTML(r);
-  const options=variants.filter(v=>!v.savedID);
+  el.innerHTML=panelHTML(r,{saved:isFavorite(r),edited:edits.has(sourceRoute(r.id))});
+  $('#toggle-favorite').onclick=()=>{
+    const remove=isFavorite(r);
+    if(saveFavorite(r,remove)){renderDetail(r);showToast(remove?'Retiré des favoris.':'Ajouté aux favoris sur cet appareil.');}
+  };
+  $('#move-start')?.addEventListener('click',()=>setStartPicking(true));
+  $('#reverse-trip')?.addEventListener('click',()=>changeTrip(r,{reverse:true}));
+  $('#reset-trip')?.addEventListener('click',()=>changeTrip(r,null));
+  $('#follow-start')?.addEventListener('click',()=>{
+    setStartPicking(false);$('#gps-status').hidden=true;$('#map-picker').hidden=true;
+    if(currentPositionLayer){map.removeLayer(currentPositionLayer);currentPositionLayer=null;}
+    follow.start(r);
+  });
+  const options=variants.filter(v=>!String(v.id).startsWith('saved-')).map(v=>edits.get(v)||v);
   if(options.includes(r)&&options.length>1){
     el.querySelector('.detail-heading').insertAdjacentHTML('afterend',`<div class="variant-tabs" aria-label="Variantes">${options.map(v=>`<button data-option="${v.id}" aria-pressed="${v===r}">${km(v.length)} km</button>`).join('')}</div>`);
     $$('[data-option]').forEach(b=>b.onclick=()=>selectRoute(b.dataset.option));
@@ -295,7 +326,6 @@ function renderDetail(r){
   $('#sheet-toggle').onclick=()=>setSheetExpanded(!state.sheetExpanded);$('#close-detail').onclick=()=>compactViewport.matches&&mobile?mobile.closeDetail():closeDetail();
   $('#compose-add')?.addEventListener('click',()=>startMatching(r));
   $('#download-sheet').onclick=()=>downloadSheet(r);$('#download-gpx').onclick=()=>exportRoute(r);
-  $('#save-loop')?.addEventListener('click',()=>saveLoop(r));
   $$('[data-step]').forEach(b=>b.onclick=()=>{const p=r.pieces[Number(b.dataset.step)];map.fitBounds(L.latLngBounds(p.points.map(c=>[c[1],c[0]])),routeFitPadding(compactViewport.matches,innerWidth,innerHeight));L.popup().setLatLng([p.points[0][1],p.points[0][0]]).setContent(`<strong>${e(p.name)}</strong><br>${e(p.marking)}`).openOn(map);});
 }
 async function exportRoute(r){try{if(!r.triedFallback&&(!r.profile||r.profile.partial))await fetchProfile(r,{fallback:true});download(toGPX(r),filename(r)+'.gpx','application/gpx+xml');showToast('GPX exporté : importez le tracé d’origine dans Komoot.');}catch(error){showToast(error.message);}}
@@ -334,7 +364,9 @@ $('#place-form').addEventListener('submit',async event=>{
   finally{$('#place-submit').disabled=false;$('#place-submit').textContent='Chercher';}
 });
 $$('.about-open').forEach(button=>button.addEventListener('click',()=>$('#about-dialog').showModal()));$('#close-about').addEventListener('click',()=>$('#about-dialog').close());$('#about-dialog').addEventListener('click',event=>{if(event.target===$('#about-dialog')){const r=event.currentTarget.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.currentTarget.close();}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#about-dialog').open){if(!$('#filters').hidden){toggleFilters(false);$('#filter-toggle').focus({preventScroll:true});}else if(matching&&!state.selected)endMatching();else closeDetail();}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')){
+  if(follow.active){follow.stop();return;}
+  if(movingStart){setStartPicking(false);return;}if(!$('#filters').hidden){toggleFilters(false);$('#filter-toggle').focus({preventScroll:true});}else if(matching&&!state.selected)endMatching();else closeDetail();}});
 $('#mobile-results').addEventListener('click',()=>{if(state.selected)closeDetail();$('.results-toolbar').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});});
 $('#back-to-map').addEventListener('click',()=>{$('.map-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});syncMapSize();});
 
@@ -366,6 +398,7 @@ function endMatching(){
 }
 function startMatching(r){
   if(r&&basket.size&&!basket.has(r.key)&&!joiningRoutes([...basket.values()],[r]).length&&basket.size<3){showToast('Aucun tronçon commun avec votre sélection. Retirez-la dans Ma boucle.');return;}
+  if(r&&r.kind!==state.activity){showToast('Choisissez la même activité dans la recherche pour combiner ce favori.');return;}
   if(r&&!basket.has(r.key)&&basket.size>=3){showToast('Retirez un parcours dans Ma boucle pour en ajouter un autre.');return;}
   if(compactViewport.matches)mobile.navigate('map');
   else if(activeMode==='compose')switchMode('explore');
@@ -384,7 +417,86 @@ function startMatching(r){
 function toggleBasket(r){calculation++;if(basket.has(r.key))basket.delete(r.key);else{if(basket.size>=3){showToast('Trois parcours maximum. Retirez un parcours avant d’en ajouter un autre.');return;}basket.set(r.key,r);}variants=[];renderComposer();render();}
 function switchMode(mode){if(matching)calculation++;matching=false;pickingDeparture=false;$('#map-picker').hidden=true;$('#set-departure').classList.remove('active');activeMode=mode;closeDetail();$('#compose-panel').hidden=mode!=='compose';$('#mode-explore').classList.toggle('active',mode==='explore');$('#mode-compose').classList.toggle('active',mode==='compose');$('#mode-explore').setAttribute('aria-pressed',mode==='explore');$('#mode-compose').setAttribute('aria-pressed',mode==='compose');$('#set-departure').hidden=mode!=='compose';renderComposer();mapSignature='';render();syncMapSize();}
 function savedLoops(){try{const data=JSON.parse(localStorage.getItem('balise-loops-v2')||'[]');if(!Array.isArray(data))return [];return data.slice(0,10).filter(r=>r.kind==='composite'&&r.paths?.length===1&&r.paths[0].length>=3&&r.paths[0].length<=60000&&r.paths[0].every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85)&&Array.isArray(r.pieces)).map(r=>({...r,pieces:r.pieces.map(p=>({...p,color:PIECE_COLOURS.includes(p.color)?p.color:PIECE_COLOURS[0]}))}));}catch{return [];}}
-function saveLoop(r){try{const saved=savedLoops(),item=JSON.parse(JSON.stringify(r));item.savedID=Date.now().toString(36);saved.unshift(item);localStorage.setItem('balise-loops-v2',JSON.stringify(saved.slice(0,10)));showToast('Boucle enregistrée sur cet appareil. Retrouvez-la dans Ma boucle.');renderComposer();}catch{showToast('Stockage local indisponible ou plein. Gardez le GPX.');}}
+function setStartPicking(on){
+  movingStart=on;$('#start-bar').hidden=!on;
+  if(on){$('#gps-status').hidden=true;setSheetExpanded(false);$('#map-picker').hidden=true;}
+}
+function pickStart(latlng){
+  const r=routeByID(state.selected);
+  if(!r?.geometryAudit?.closed||follow.active)return;
+  const point=[latlng.lng,latlng.lat],hit=locate(r.paths[0],point);
+  const px=map.latLngToContainerPoint([hit.point[1],hit.point[0]]);
+  if(px.distanceTo(map.latLngToContainerPoint(latlng))>32||hit.gap>250){
+    showToast('Touchez plus près du tracé ou zoomez.');return;
+  }
+  setStartPicking(false);changeTrip(r,{start:point});
+}
+function changeTrip(r,options){
+  const base=sourceRoute(r.id);
+  if(!base)return;
+  try{
+    if(!options)edits.delete(base);
+    else edits.set(base,editTrip(r,options,state.center));
+    const updated=routeByID(r.id);
+    const saved=!isFavorite(r)||saveFavorite(updated,false);
+    selectRoute(r.id,false);
+    if(saved)showToast(!options?'Tracé rétabli.':options.start?'Départ déplacé sur le tracé.':'Sens du parcours inversé.');
+  }catch(err){showToast(err.message);}
+}
+function drawArrows(){
+  arrows.clearLayers();
+  const r=routeByID(state.selected);
+  if(!r||r.paths.length!==1)return;
+  const line=r.paths[0],size=map.getSize();
+  let prev=map.latLngToContainerPoint([line[0][1],line[0][0]]),spacing=95;
+  const occupied=[];
+  for(let i=1;i<line.length&&occupied.length<12;i++){
+    const current=map.latLngToContainerPoint([line[i][1],line[i][0]]);
+    const a=prev;prev=current;const length=current.distanceTo(a);spacing+=length;
+    if(length<2||spacing<140)continue;
+    const mid=a.add(current).divideBy(2);
+    if(mid.x<14||mid.y<55||mid.x>size.x-14||mid.y>size.y-24||occupied.some(p=>p.distanceTo(mid)<75))continue;
+    const angle=Math.atan2(current.y-a.y,current.x-a.x);
+    L.marker(map.containerPointToLatLng(mid),{icon:L.divIcon({className:'trip-arrow',iconSize:[18,18],html:`<svg viewBox="0 0 18 18" style="transform:rotate(${angle}rad)"><path d="M6 3l6 6-6 6"/></svg>`}),interactive:false,keyboard:false,zIndexOffset:-500}).addTo(arrows);
+    spacing=0;occupied.push(mid);
+  }
+}
+function favoriteRoutes(){try{return favorites(localStorage);}catch{return [];}}
+function isFavorite(r){
+  return r.kind==='composite'?!!r.savedID&&savedLoops().some(x=>x.savedID===r.savedID):favoriteRoutes().some(x=>x.key===r.key);
+}
+function saveFavorite(r,remove){
+  try{
+    if(r.kind==='composite'){
+      const saved=savedLoops().filter(x=>x.savedID!==r.savedID);
+      if(!remove){
+        if(saved.length>=10)throw new Error('limit');
+        const id=r.savedID||Date.now().toString(36);
+        saved.unshift({...r,savedID:id});
+      }
+      localStorage.setItem('balise-loops-v2',JSON.stringify(saved,(k,v)=>k==='geometryAudit'?{...v,paths:undefined}:v));
+      r.savedID=remove?undefined:saved[0].savedID;
+      const base=sourceRoute(r.id);if(base)base.savedID=r.savedID;
+      renderComposer();
+    }else writeFavorite(localStorage,r,remove);
+    return true;
+  }catch(error){showToast(error.message==='limit'?'Dix boucles combinées déjà enregistrées. Retirez-en une.':'Enregistrement impossible sur cet appareil.');return false;}
+}
+function openFavorites(){
+  const dialog=$('#favorites-dialog'),rows=[...favoriteRoutes(),...savedLoops()];
+  const list=$('#favorite-list');
+  list.innerHTML=rows.map((r,i)=>`<button type="button" data-fav="${i}">${symbol(r)}<span><strong>${e(r.name||r.ref||'Parcours')}</strong><small>${e(({hiking:'Rando / trail',mtb:'VTT',cycling:'Vélo',snowshoe:'Raquettes',composite:'Boucle combinée'})[r.kind])} · ${km(r.length)} km${r.reversed?' · inversé':''}</small></span></button>`).join('')||'<p>Touchez le cœur dans une fiche pour retrouver le parcours ici, même après avoir changé de zone.</p>';
+  list.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+    const r=rows[Number(button.dataset.fav)];dialog.close();
+    if(matching)endMatching();
+    if(state.selected)closeDetail();
+    if(r.kind==='composite'){r.id='saved-'+r.savedID;r.key=r.id;}
+    r.nearest={...r.nearest,distance:geoDistance(state.center,r.nearest.point)};
+    pinned=r;selectRoute(r.id);
+  });
+  dialog.showModal();
+}
+
 async function calculateLoops(preview){
   const run=++calculation;
   const report=msg=>{if(preview)showToast(msg);else $('#compose-feedback').textContent=msg;};
@@ -425,6 +537,9 @@ function renderComposer(){
   $$('[data-delete-saved]').forEach(b=>b.onclick=()=>{try{saved.splice(Number(b.dataset.deleteSaved),1);localStorage.setItem('balise-loops-v2',JSON.stringify(saved));renderComposer();}catch{showToast('Stockage indisponible.');}});
 }
 function setupV2(){
+  $('#cancel-start').onclick=()=>setStartPicking(false);
+  $('#open-favorites').onclick=openFavorites;
+  $('#close-favorites').onclick=()=>$('#favorites-dialog').close();
   document.addEventListener('change',ev=>{if(ev.target.closest('#filters,#sort'))persist();});
   $('#reset-filters').addEventListener('click',persist);
   $('#stop-combine').onclick=()=>endMatching();
@@ -436,7 +551,7 @@ function setupV2(){
   $('#set-departure').onclick=()=>{pickingDeparture=true;$('#set-departure').classList.add('active');showToast('Touchez votre départ sur la carte.');};
   $('#gps-position').onclick=()=>{
     const button=$('#gps-position');if(!navigator.geolocation){showToast('La position GPS n’est pas disponible dans ce navigateur.');return;}button.disabled=true;
-    navigator.geolocation.getCurrentPosition(p=>{button.disabled=false;const c=[p.coords.latitude,p.coords.longitude];if(currentPositionLayer)map.removeLayer(currentPositionLayer);currentPositionLayer=L.featureGroup([L.circle(c,{radius:Math.max(1,p.coords.accuracy),color:'#176ac6',weight:1,fillOpacity:.08,interactive:false}),L.circleMarker(c,{radius:7,color:'#fff',weight:3,fillColor:'#176ac6',fillOpacity:1})]).addTo(map);if(selectedLayer){const bounds=selectedLayer.getBounds();bounds.extend(c);map.fitBounds(bounds,routeFitPadding(compactViewport.matches,innerWidth,innerHeight));}else map.panTo(c);$('#gps-status').hidden=false;$('#gps-status').textContent=`Position à ${new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'})} · précision ± ${number(p.coords.accuracy)} m. Touchez « Ma position GPS » pour l’actualiser.`;},()=>{button.disabled=false;showToast('Position inaccessible. Autorisez la localisation ou utilisez la carte.');},{timeout:12000,maximumAge:10000,enableHighAccuracy:true});
+    navigator.geolocation.getCurrentPosition(p=>{button.disabled=false;if(follow.active)return;const c=[p.coords.latitude,p.coords.longitude];if(currentPositionLayer)map.removeLayer(currentPositionLayer);currentPositionLayer=L.featureGroup([L.circle(c,{radius:Math.max(1,p.coords.accuracy),color:'#176ac6',weight:1,fillOpacity:.08,interactive:false}),L.circleMarker(c,{radius:7,color:'#fff',weight:3,fillColor:'#176ac6',fillOpacity:1})]).addTo(map);if(selectedLayer){const bounds=selectedLayer.getBounds();bounds.extend(c);map.fitBounds(bounds,routeFitPadding(compactViewport.matches,innerWidth,innerHeight));}else map.panTo(c);$('#gps-status').hidden=false;$('#gps-status').textContent=`Position à ${new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'})} · précision ± ${number(p.coords.accuracy)} m. Touchez « Ma position GPS » pour l’actualiser.`;},()=>{button.disabled=false;showToast('Position inaccessible. Autorisez la localisation ou utilisez la carte.');},{timeout:12000,maximumAge:10000,enableHighAccuracy:true});
   };
   for(const [name,max] of [['distance',200],['climb',6000]]){
     for(const suffix of ['lo','hi'])$('#'+name+'-'+suffix).addEventListener('input',()=>{syncRange(name,max,suffix);cancelAnimationFrame(filterFrame);filterFrame=requestAnimationFrame(render);if(name==='climb'){clearTimeout(filterProfileTimer);filterProfileTimer=setTimeout(enrichProfiles,300);}});

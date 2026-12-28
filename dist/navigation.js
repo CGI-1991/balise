@@ -80,7 +80,7 @@ export function createMobileNavigation({compact,onView,onDetail,onFilters,onExpa
   },true);
   const detail=$('#detail');
   detail.addEventListener('pointerdown',event=>{
-    if(!compact.matches||!event.isPrimary||event.button!==0||!event.target.closest('.detail-controls')||event.target.closest('#close-detail'))return;
+    if(!compact.matches||!event.isPrimary||event.button!==0||!event.target.closest('.detail-controls')||event.target.closest('#close-detail,#toggle-favorite'))return;
     gesture={id:event.pointerId,x:event.clientX,y:event.clientY};suppressClick=false;
     event.target.setPointerCapture?.(event.pointerId);
   });

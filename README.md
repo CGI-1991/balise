@@ -1,4 +1,4 @@
-# Balise — version 2.2
+# Balise — version 2.3
 
 Carte de découverte de parcours balisés, application statique en français, sans compte applicatif et sans API payante pour l’usage personnel non commercial.
 
@@ -31,7 +31,7 @@ La dernière zone recherchée, le rayon, l’activité, le tri et les filtres pe
 
 Trois destinations restent accessibles au pouce en bas de l’écran : **Carte**, **Parcours** et **Ma boucle**. La carte et la liste gardent leur état, sans recharger les données à chaque bascule. La liste retrouve sa position après la consultation d’une fiche ou un changement d’onglet. Le lieu courant reste visible dans l’en-tête.
 
-La fiche s’ouvre en format court au-dessus de la barre de navigation : tracé complet, distance, D+, ajout à la sélection et GPX restent accessibles. Toucher **Détails du parcours** ou glisser la poignée vers le haut ouvre les informations. Un glissement vers le bas réduit la fiche, puis la ferme. Les glissements latéraux et les petits mouvements sont ignorés. Le bouton **Retour** du navigateur ferme la fiche ou les filtres avant de quitter la vue. Le panneau des filtres possède sa fermeture, son compteur de résultats et une action de validation persistante ; le focus clavier y reste contenu.
+La fiche s’ouvre en format court au-dessus de la barre de navigation : tracé complet, distance, D+, combinaison, suivi GPS et export restent accessibles. Toucher **Détails du parcours** ou glisser la poignée vers le haut ouvre les informations. Un glissement vers le bas réduit la fiche, puis la ferme. Les glissements latéraux et les petits mouvements sont ignorés. Le bouton **Retour** du navigateur ferme la fiche ou les filtres avant de quitter la vue. Le panneau des filtres possède sa fermeture, son compteur de résultats et une action de validation persistante ; le focus clavier y reste contenu.
 
 Le mode paysage partage la carte et la fiche sur deux colonnes. Les tailles tiennent compte des zones réservées du téléphone et des préférences de réduction des animations. La recherche d’un lieu masque temporairement les commandes secondaires lorsqu’elle a le focus pour laisser de la place au clavier. Ces dispositions ont été contrôlées dans Chromium ; un essai Safari/iPhone physique reste nécessaire.
 
@@ -62,9 +62,18 @@ Le profil est échantillonné dans l’ordre du tracé réparé, séparément po
 
 Les profils partiels restent visibles avec leur couverture. Le D+ global reste absent si moins de 98 % de la longueur est couverte. Les cumuls utilisent un seuil de 5 m et un arrondi à 10 m ; les morceaux ne créent pas de montée artificielle entre leurs altitudes respectives. Aucune valeur manquante n’est remplacée par zéro. Le modèle de secours dépend du réseau et de sa disponibilité.
 
-## GPS et roadbook
+## Départ, sens et favoris
 
-**Ma position GPS** ajoute la position et un cercle de précision sans remplacer la zone de recherche ni le parcours sélectionné. La position est datée et s’actualise uniquement sur nouvelle demande. L’autorisation du navigateur est nécessaire. Cette version ne propose ni suivi permanent, ni alerte de sortie, ni instructions virage par virage.
+- Ouvrir un parcours, puis **Détails du parcours → Déplacer le départ** et toucher le tracé. Un appui long sur la carte, si le navigateur le reconnaît, ou un clic droit effectue aussi cette opération. Elle est réservée aux circuits fermés. Le point est projeté sur le segment choisi. Un toucher éloigné est refusé. La lettre **D** indique le départ.
+- **Inverser le sens** retourne une trace continue, sauf restriction de sens reconnue. Les flèches représentent l’ordre de la trace. Les panneaux et restrictions sur le terrain restent prioritaires. Le profil, les changements de balisage et le GPX suivent le nouvel ordre. **Rétablir** revient à la version ouverte initialement.
+- Toucher le cœur dans la fiche pour conserver le parcours, et le cœur dans l’en-tête pour retrouver les favoris, y compris les boucles déjà enregistrées. Les changements de départ et de sens d’un favori sont conservés dans le navigateur. Les tracés mémorisés restent un instantané. Le profil d’un parcours simple est recalculé à la réouverture selon les données disponibles. Les favoris dépendent du stockage local, sans synchronisation entre appareils. Ils ne constituent pas une carte hors ligne.
+- Le lien de recherche ne contient ni le nouveau départ ni l’inversion. Pour transmettre le parcours modifié, exporter son GPX.
+
+## GPS et fiche de parcours
+
+**Ma position GPS** affiche une position ponctuelle. **Suivre** dans la fiche d’un tracé continu lance le suivi GPS sur une carte en plein écran. Le navigateur doit autoriser la localisation. Le point bleu indique la position reçue et le cercle sa précision. Un déplacement manuel suspend le recentrage. Toucher **Recentrer** pour le réactiver ou **Arrêter** pour quitter.
+
+La progression est projetée sur le tracé. La distance restante et le prochain changement de balisage d’une composition sont masqués si la position est trop imprécise, éloignée ou ambiguë. Le bandeau indique l’écart quand la position est suffisamment précise. Une position vieille de 30 secondes est retirée. Le suivi est suspendu quand le document est masqué et reprend à son retour. Garder la page visible et l’écran allumé. Le suivi ne fournit ni guidage virage par virage, ni alerte sonore, ni enregistrement de l’historique GPS. L’affichage du fond de carte demande les tuiles de la zone visible.
 
 Le roadbook HTML garde le schéma du parcours complet, les couleurs des morceaux, les kilomètres et les changements de balisage, ainsi que le relief disponible. Il fonctionne sans fond de carte et sans connexion ; les symboles OSM standards sont intégrés en SVG. Un pictogramme spécialisé ne disposant pas de rendu local peut dépendre de l’image Waymarked Trails ; sa référence et sa description textuelle restent présentes.
 
@@ -95,7 +104,9 @@ Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès
 
 | Fichier | Rôle |
 | --- | --- |
-| `dist/app.js` | Carte, recherche, navigation, filtres, cache et GPS |
+| `dist/app.js` | Carte, recherche, navigation, filtres et cache |
+| `dist/outing.js`, `dist/follow.js` | Départ, sens, profil, repères et suivi GPS |
+| `dist/favorites.js` | Favoris locaux des parcours simples |
 | `dist/core.js` | Données des parcours, filtres de base et export GPX |
 | `dist/geometry.js` | Réparation, connectivité et reprise minimale des passages communs |
 | `dist/composer.js` | Cycles, variantes et changements de balisage |

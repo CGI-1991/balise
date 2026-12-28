@@ -1,7 +1,7 @@
-import {identifyShape} from './shape.js?v=2.2.0';
-import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.2.0';
-import {symbolDescription} from './symbols.js?v=2.2.0';
-import {sourceProfile,altitudeAt} from './elevation.js?v=2.2.0';
+import {identifyShape} from './shape.js?v=2.3.0';
+import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.3.0';
+import {symbolDescription} from './symbols.js?v=2.3.0';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.3.0';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
@@ -53,7 +53,8 @@ export function makeRoute(summary,detail,center,kind='hiking') {
     const flag=t[walking?'oneway:foot':'oneway:bicycle'];
     // On ordinary streets a vehicle one-way sign alone does not restrict walkers.
     const street=way&&walking&&['residential','service','living_street','unclassified','primary','secondary','tertiary'].includes(t.highway);
-    return ['yes','1','-1','true'].includes(flag??(street?null:t.oneway))||
+    return ['yes','1','-1','true','reversible','alternating'].includes(flag??(street?null:t.oneway))||
+      (!walking&&t.junction==='roundabout'&&(flag??t.oneway)!=='no')||
       ['clockwise','anticlockwise','counterclockwise','forward','backward'].includes(t.direction);
   };
   const directed=restricted(tags)||bases.some(b=>restricted(b.tags||{},true)||['forward','backward'].includes(b.role));

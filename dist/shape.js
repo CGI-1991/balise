@@ -1,4 +1,4 @@
-import {distance} from './geometry.js?v=2.2.0';
+import {distance} from './geometry.js?v=2.3.0';
 
 // Compare before moving the starting point. Each metre counts in both
 // directions, so a walk entirely retracing its steps scores 100%.

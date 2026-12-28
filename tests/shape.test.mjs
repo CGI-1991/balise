@@ -82,10 +82,10 @@ test('un simple croisement sans tronçon commun ne propose pas de combinaison',(
   assert.deepEqual(joiningRoutes([a],[b]),[]);
   assert.deepEqual(joiningRoutes([a],[{...b,paths:[[C,B]]}]).map(r=>r.key),['b']);
 });
-test('fiche allégée avec deux actions principales et fiche hors ligne repliée',()=>{
+test('fiche avec combinaison, suivi, export GPX et fiche hors ligne repliée',()=>{
   const html=panelHTML(create([square]));
   assert.doesNotMatch(html,/Garder le roadbook|modèle de secours|Exporter un morceau/);
-  assert.match(html,/Combiner sur la carte/);assert.match(html,/Exporter le GPX/);
+  assert.match(html,/Combiner sur la carte/);assert.match(html,/Exporter le GPX/);assert.match(html,/id="follow-start"/);
   assert.match(html,/<details><summary>[^<]+<\/summary><button type="button" id="download-sheet"/);
 });
 test('réglages locaux validés, sans requête textuelle ni position ponctuelle',()=>{
