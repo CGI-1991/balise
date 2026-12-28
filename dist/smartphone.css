@@ -61,3 +61,26 @@
 @media(max-width:720px),(max-width:960px) and (max-height:500px){.radius-control input{height:44px}.radius-control input::-webkit-slider-thumb{width:30px;height:30px;margin-top:-12.5px}.radius-control input::-moz-range-thumb{width:24px;height:24px}.location-line{align-self:center}.filter-primary{gap:9px}.filter-primary>#filter-toggle{padding-left:9px;padding-right:9px;margin-left:0}.radius-control label{font-size:13px}}
 
 @media(max-width:360px){.activities button:first-child{white-space:normal;line-height:1.15}}
+
+/* Smaller signs, full touch target. */
+#map .map-symbol{display:grid;place-items:center;padding:0!important;border:0;background:none;box-shadow:none}
+#map .map-symbol .route-symbol{width:27px!important;height:27px!important;background:white;padding:2px!important;border-radius:6px;border:1px solid #aec4b5;box-shadow:0 1px 5px #142f2880}
+#map .map-symbol .symbol-ref{font-size:10px}
+#map .map-symbol:hover .route-symbol,#map .map-symbol:focus-visible .route-symbol{outline:2px solid #174c3e}
+#combine-bar:not([hidden]){position:absolute;z-index:603;bottom:24px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;gap:8px;align-items:center;padding:6px;background:#fff;color:#19352e;border-radius:14px;box-shadow:0 3px 14px #173a3030;border:1px solid #b6c8bd;font-size:14px;font-weight:600;line-height:1.35}
+#combine-hint{flex:1}
+#combine-bar button,.variant-tabs button{min-height:44px;min-width:44px;border:0;border-radius:9px;background:#e8f2eb;color:#174c3e;padding:6px 10px;font-weight:600;cursor:pointer}
+#stop-combine{font-size:24px}
+.matching .map-legend{display:none}
+.variant-tabs{display:flex;gap:5px;margin:6px 0}
+.variant-tabs button{flex:1;font-size:14px}
+.variant-tabs button[aria-pressed=true]{color:white;background:#174c3e}
+.detail-actions button{flex:1}
+@media(max-width:720px),(max-width:960px) and (max-height:500px){
+ body.matching[data-mobile-view=map] .explorer-top{display:none}
+ body.matching[data-mobile-view=map] .map-section{inset:0}
+ body.matching[data-mobile-view=map] #mobile-open-filters{display:flex}
+ body.matching .map-picker{max-height:calc(100% - 170px)}
+ .compose-actions button{flex:1 1 130px}
+ #combine-map{flex-basis:100%}
+}

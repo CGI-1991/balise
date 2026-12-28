@@ -1,4 +1,4 @@
-# Balise — version 2.1
+# Balise — version 2.2
 
 Carte de découverte de parcours balisés, application statique en français, sans compte applicatif et sans API payante pour l’usage personnel non commercial.
 
@@ -17,37 +17,48 @@ Rechercher un lieu ou déplacer la carte puis choisir **Rechercher ici**. Les d�
 - Les filtres distance et D+ ont deux curseurs et des champs numériques. Le maximum est inclusif. Les extrémités « 200 + km » et « 6 000 + m » signifient l’absence de plafond pour l’exploration. Les D+ inconnus peuvent être conservés ou exclus explicitement.
 - Forme, continuité, réseau, revêtement dominant connu, difficulté renseignée, gestionnaire et recherche par nom/référence complètent les filtres. Une information manquante reste « non renseignée », sans déduction de facilité ou d’accessibilité.
 
+### Forme du parcours
+
+Balise mesure la part de la distance parcourue dans les deux sens avant de déplacer le départ. Ce sont des seuils de classement propres à l’application.
+
+- **Boucle** en dessous de 25 %, **boucle avec aller-retour** de 25 % à moins de 70 %, **aller-retour** à partir de 70 %. Les deux passages comptent dans le pourcentage. Deux chemins parallèles très proches peuvent être confondus. Cette approximation ne change aucun point du GPX.
+- Pour une trace continue d’au moins 300 m, un écart final limité à 20 m et à 1 % de la distance permet de reconnaître la forme avec une mention de l’écart. Le fichier reste ouvert à cet endroit.
+- **Tracé à vérifier** pour une coupure, des coordonnées invalides, une boucle annoncée et restée ouverte ou une arrivée proche mais incertaine (au moins 500 m de parcours, écart de 250 m et de 5 % maximum). Les autres trajets ouverts sont **linéaires**.
+
+La dernière zone recherchée, le rayon, l’activité, le tri et les filtres permanents sont mémorisés dans le navigateur. Les paramètres du lien sont prioritaires. Le gestionnaire local, le texte libre et la sélection temporaire sont exclus. Un point GPS affiché ponctuellement ne remplace pas la recherche. Une recherche « Autour de moi » est mémorisée à trois décimales dans les préférences. La navigation reste utilisable quand le stockage est bloqué.
+
 ## Navigation sur smartphone
 
 Trois destinations restent accessibles au pouce en bas de l’écran : **Carte**, **Parcours** et **Ma boucle**. La carte et la liste gardent leur état, sans recharger les données à chaque bascule. La liste retrouve sa position après la consultation d’une fiche ou un changement d’onglet. Le lieu courant reste visible dans l’en-tête.
 
-La fiche s’ouvre en format court au-dessus de la barre de navigation : tracé complet, distance, D+, ajout à la sélection et GPX restent accessibles. Toucher **Détails et roadbook** ou glisser la poignée vers le haut ouvre les informations. Un glissement vers le bas réduit la fiche, puis la ferme. Les glissements latéraux et les petits mouvements sont ignorés. Le bouton **Retour** du navigateur ferme la fiche ou les filtres avant de quitter la vue. Le panneau des filtres possède sa fermeture, son compteur de résultats et une action de validation persistante ; le focus clavier y reste contenu.
+La fiche s’ouvre en format court au-dessus de la barre de navigation : tracé complet, distance, D+, ajout à la sélection et GPX restent accessibles. Toucher **Détails du parcours** ou glisser la poignée vers le haut ouvre les informations. Un glissement vers le bas réduit la fiche, puis la ferme. Les glissements latéraux et les petits mouvements sont ignorés. Le bouton **Retour** du navigateur ferme la fiche ou les filtres avant de quitter la vue. Le panneau des filtres possède sa fermeture, son compteur de résultats et une action de validation persistante ; le focus clavier y reste contenu.
 
 Le mode paysage partage la carte et la fiche sur deux colonnes. Les tailles tiennent compte des zones réservées du téléphone et des préférences de réduction des animations. La recherche d’un lieu masque temporairement les commandes secondaires lorsqu’elle a le focus pour laisser de la place au clavier. Ces dispositions ont été contrôlées dans Chromium ; un essai Safari/iPhone physique reste nécessaire.
 
 ## Composer une boucle
 
-1. Dans **Explorer**, utiliser le bouton **+** de deux ou trois parcours partageant réellement des tronçons.
-2. Ouvrir **Ma boucle** et, si souhaité, choisir le départ sur la carte.
-3. Choisir **Proposer mes boucles**. L’app propose jusqu’à trois variantes, dans l’intervalle de distance choisi. Les profils sont calculés puis le filtre D+ est appliqué aux variantes calculées.
-4. Sélectionner une variante pour voir le tracé complet, coloré par balisage, et les repères numérotés des changements. Toucher une ligne du roadbook cadre le morceau correspondant.
-5. Exporter le GPX et le roadbook HTML ou enregistrer la boucle sur cet appareil.
+1. Choisir un parcours puis **Combiner sur la carte**. La carte montre en transparence les parcours chargés et filtrés qui partagent un tronçon avec la sélection. On peut aussi commencer par **Ma boucle → Choisir sur la carte**.
+2. Toucher une ligne ou sa vignette. En cas de superposition, préciser le parcours dans la liste. Une variante s’ouvre directement si le calcul aboutit. Les distances permettent de basculer entre les variantes. Fermer la fiche pour ajouter un troisième parcours ou annuler le dernier ajout.
+3. **Ma boucle** conserve le réglage du départ et la sélection par **+**. Les intervalles de distance et de D+ s’appliquent aux variantes. Un tronçon commun ne garantit pas la possibilité de former une boucle avec tous les parcours choisis.
+4. **Détails du parcours** affiche les changements de balisage. Toucher un repère de la fiche pour cadrer la section correspondante. Le GPX reste accessible directement. **Informations et fiche hors ligne** contient le téléchargement du récapitulatif HTML.
 
-Les variantes sont des cycles du graphe des chemins sélectionnés, et non une fusion des fichiers bout à bout. Les seules intersections visuelles des lignes ne créent pas de jonction. La recherche est bornée (60 000 arêtes source, 7 000 visites de recherche de cycles, jusqu’à trois résultats et 200 km) et n’est pas exhaustive. Un accès à la boucle peut être repris à l’aller et au retour, exclusivement sur les chemins des sources ; sa distance est incluse et indiquée. Les parcours imposant explicitement un sens unique ne sont pas combinés par cette version.
+Les variantes sont des cycles du graphe des chemins sélectionnés, et non une fusion des fichiers bout à bout. Les seules intersections visuelles des lignes ne créent pas de jonction. La recherche est bornée (60 000 arêtes source, 7 000 visites de recherche de cycles, jusqu’à trois résultats et 200 km) et n’est pas exhaustive. Un accès à la boucle peut être repris à l’aller et au retour, exclusivement sur les chemins des sources ; sa distance est incluse et indiquée. Les contraintes de sens sont contrôlées selon l’activité. Pour la marche, le sens automobile seul sur les rues ordinaires est distingué des [restrictions piétonnes](https://wiki.openstreetmap.org/wiki/Key:oneway:foot). Une restriction explicite reconnue empêche la combinaison.
 
 Les jonctions reposent sur les coordonnées des données cartographiques ; elles ne certifient ni les restrictions d’accès ni la praticabilité sur place. Les sens non renseignés ne sont pas inférés. Les boucles enregistrées (10 au maximum) restent dans le stockage de ce navigateur : ni compte ni synchronisation entre appareils. Pour partager une composition, transmettre son GPX et son roadbook. Le hash de la page ne contient pas la géométrie des compositions.
 
 ## GPX et continuité
 
-Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Il ne relie pas deux extrémités par une ligne droite pour masquer une coupure. Une boucle annoncée dans OSM dont la géométrie reste ouverte est signalée ; aucun retour supplémentaire n’est imposé. Les variantes proposées par le composeur sont toujours des boucles fermées.
+Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Pour une boucle déclarée dans OSM dont les chemins forment déjà un réseau connecté contenant un cycle, il reprend les petites portions nécessaires aux retours et passages communs. Les jonctions impaires sont appariées par les plus courts chemins de la source, puis parcourues en une boucle unique. Aucun raccord à vol d’oiseau ou chemin extérieur à la source n’est ajouté. La carte, la distance, le relief et le GPX utilisent tous cette même géométrie corrigée.
 
-Lorsqu’un parcours reste constitué de plusieurs morceaux, l’export global est refusé et chaque morceau peut être téléchargé séparément. Cela évite de transmettre à une application qui concatène les segments un GPX donnant des diagonales entre des composants indépendants.
+Les reprises automatiques sont limitées à 20 % de la longueur et 1 500 m, avec au plus 12 jonctions impaires et 20 000 arêtes. Les relations à sens unique explicite et les réseaux points-nœuds ne sont pas corrigés par reprise en sens inverse. Lorsque la source énumère déjà les deux passages en désordre, le moteur teste leur remise en ordre avant de proposer des reprises supplémentaires. En l’absence de déclaration de boucle, la reprise est limitée à une impasse courte sur un circuit comportant deux jonctions impaires (maximum 8 % et 400 m), hors grands itinéraires et liaisons identifiées. Une simple ligne ouverte n’est pas refermée artificiellement. Les composants réellement séparés restent signalés : le GPX unique est indisponible si un enchaînement fiable ne peut pas être reconstitué. L’interface ne propose plus d’export par morceaux.
+
+Exemple de régression : **Les Balcons de La Bresse**, relation OSM **13964440**. Trois morceaux issus d’un même composant deviennent une boucle de **12,836 km**, avec **425 m** de passages repris sur les chemins existants. La longueur officielle annoncée est 13 km. Cette reconstruction géométrique ne certifie pas le sens de balisage ou l’état du terrain.
 
 Les GPX continus contiennent **une trace avec un seul segment**, les altitudes disponibles et, pour une composition, des points de repère de changement de balisage. Dans Komoot, privilégier l’import du **tracé d’origine** : un recalcul par Komoot peut modifier l’itinéraire. L’intégrité du fichier ne garantit pas le comportement de tous les modes d’import des autres applications.
 
 ## Relief
 
-Le profil est échantillonné dans l’ordre du tracé réparé, séparément pour chaque morceau. Source prioritaire : les échantillons de terrain de Waymarked Trails. Sur sélection, export ou demande explicite, un secours utilise **Copernicus GLO-90 / Open-Meteo**, par lots d’au plus 100 coordonnées, avec au plus environ 800 intervalles par tracé et mise en cache des réponses. Sa résolution de 90 m limite la précision des petites variations de terrain.
+Le profil est échantillonné dans l’ordre du tracé réparé, séparément pour chaque morceau. Source prioritaire : les échantillons de terrain de Waymarked Trails. Sur sélection ou export, le secours automatique utilise **Copernicus GLO-90 / Open-Meteo**, par lots d’au plus 100 coordonnées, avec au plus environ 800 intervalles par tracé et mise en cache des réponses. Sa résolution de 90 m limite la précision des petites variations de terrain.
 
 Les profils partiels restent visibles avec leur couverture. Le D+ global reste absent si moins de 98 % de la longueur est couverte. Les cumuls utilisent un seuil de 5 m et un arrondi à 10 m ; les morceaux ne créent pas de montée artificielle entre leurs altitudes respectives. Aucune valeur manquante n’est remplacée par zéro. Le modèle de secours dépend du réseau et de sa disponibilité.
 
@@ -86,7 +97,7 @@ Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès
 | --- | --- |
 | `dist/app.js` | Carte, recherche, navigation, filtres, cache et GPS |
 | `dist/core.js` | Données des parcours, filtres de base et export GPX |
-| `dist/geometry.js` | Réparation, connectivité, parcours de graphe |
+| `dist/geometry.js` | Réparation, connectivité et reprise minimale des passages communs |
 | `dist/composer.js` | Cycles, variantes et changements de balisage |
 | `dist/elevation.js` | Échantillonnage, profils, altitudes et cumuls |
 | `dist/symbols.js` | Lecture et représentation des symboles OSM |
@@ -96,5 +107,7 @@ Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès
 | `tests/` | Régressions sur continuité, composition, relief et exports |
 
 Une modification intégrée à `main` déclenche le workflow `.github/workflows/pages.yml` : vérifications, tests, puis publication de `dist/` sur GitHub Pages. Les tâches sont bornées à cinq minutes et l’artefact de publication conservé un jour. Une publication en échec laisse la dernière version réussie en ligne. Cette copie GitHub est indépendante de l’ancien hébergement ChatGPT Sites.
+
+La fixture `tests/fixtures/la-bresse-mtb-13964440.json` provient de [Waymarked Trails](https://mtb.waymarkedtrails.org/api/v1/details/relation/13964440?locale=fr), données © contributeurs OpenStreetMap, ODbL 1.0.
 
 Les observations de contrôle et les limites de vérification figurent dans `VALIDATION.md`.

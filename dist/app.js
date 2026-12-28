@@ -1,18 +1,21 @@
-import {createMobileNavigation} from './navigation.js?v=2.1.1';
-import {composeLoops,PIECE_COLOURS} from './composer.js?v=2.1.1';
-import {distance as geoDistance,pathLength} from './geometry.js?v=2.1.1';
-import {samplePaths,makeProfile} from './elevation.js?v=2.1.1';
-import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.1.1';
-import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.1.1';
-import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.1.1';
+import {shapeLabel} from './shape.js?v=2.2.0';
+import {saveSettings,loadSettings} from './preferences.js?v=2.2.0';
+import {createMobileNavigation} from './navigation.js?v=2.2.0';
+import {joiningRoutes,composeLoops,PIECE_COLOURS} from './composer.js?v=2.2.0';
+import {distance as geoDistance,pathLength} from './geometry.js?v=2.2.0';
+import {samplePaths,makeProfile} from './elevation.js?v=2.2.0';
+import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.2.0';
+import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.2.0';
+import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.2.0';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const number=(n,d=0)=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:d}).format(n);
-const km=n=>n===null?'—':number(n/1000,n<10000?1:0);
+const km=n=>n===null?'—':number(n/1000,1);
 const day=s=>new Date(s).toLocaleDateString('fr-BE');
 const PRESETS=[{name:'Genappe',center:[4.449,50.611]},{name:'Namur',center:[4.867,50.466]},{name:'La Roche-en-Ardenne',center:[5.576,50.182]},{name:'Spa',center:[5.866,50.492]}];
 const state={center:[4.449,50.611],label:'Genappe',radius:10,activity:'hiking',routes:[],pending:[],selected:null,token:0,loading:false,errors:0,rawCount:0,seed:false,sheetExpanded:false};
 const basket=new Map();let variants=[],compositionDeparture=null,activeMode='explore',pickingDeparture=false,currentPositionLayer=null;
+let matching=false, matchOptions=[], calculation=0;
 let seed=null,controller=null,renderTimer=null,profileRun=0,toastTimer=null,selectedLayer=null,accessMarker=null,profileMarker=null;
 let mobile=null,filterFrame=0,filterProfileTimer=0;
 let cardsSignature='',mapSignature='',modalScroll=0,modalFocus=null,detailLocked=false;
@@ -30,13 +33,12 @@ async function json(url,{signal,timeout=24000}={}) {
 }
 function showToast(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').hidden=false;toastTimer=setTimeout(()=>$('#toast').hidden=true,4200);}
 function status(message,loading=false,error=false){$('#status').classList.toggle('error',error);$('#status').innerHTML=e(message)+(loading?'<span class="loading-line"></span>':'');}
-function filters(){return {radius:state.radius,length:$('#length').value,ascent:$('#ascent').value,loops:$('#loops').checked,marked:$('#marked').checked,longroutes:$('#longroutes').checked};}
+function filters(){return {radius:state.radius,shape:$('#shape').value,length:$('#length').value,ascent:$('#ascent').value,loops:$('#loops').checked,marked:$('#marked').checked,longroutes:$('#longroutes').checked};}
 function filtered(){const f=filters(),query=$('#route-query').value.toLocaleLowerCase().trim();let result=filterRoutes(state.routes,{...f,includeUnknownAscent:$('#unknown-ascent').checked});
   result=result.filter(r=>{
-    const shape=$('#shape').value,continuity=$('#continuity').value,network=$('#network').value,surface=$('#surface').value,difficulty=$('#difficulty').value,operator=$('#operator').value;
+    const continuity=$('#continuity').value,network=$('#network').value,surface=$('#surface').value,difficulty=$('#difficulty').value,operator=$('#operator').value;
     if(state.activity==='snowshoe'&&!isWinterRoute(r))return false;
     if(query&&![r.name,r.ref,r.marking].join(' ').toLocaleLowerCase().includes(query))return false;
-    if(shape==='loop'&&!r.loop||shape==='linear'&&r.loop)return false;
     if(continuity==='continuous'&&!r.isContinuous||continuity==='broken'&&r.isContinuous)return false;
     const net=r.tags.network||'',group=['lwn','lcn','lhn'].includes(net)||r.group==='LOC'?'local':['rwn','rcn','rhn'].includes(net)||r.group==='REG'?'regional':['nwn','iwn','ncn','icn'].includes(net)||['NAT','INT'].includes(r.group)?'national':'unknown';
     if(network!=='all'&&network!==group)return false;
@@ -50,7 +52,6 @@ function filtered(){const f=filters(),query=$('#route-query').value.toLocaleLowe
 }
 function isWinterRoute(r){return (r.tags['piste:type']||'').split(';').some(x=>['hike','snowshoe'].includes(x.trim()));}
 function duration(route){if(!route.length)return '—';const speeds={hiking:4500,running:8000,cycling:16000,mtb:11000};const h=route.length/speeds[state.activity]+(route.ascent||0)/(state.activity==='hiking'?600:900);const mins=Math.round(h*60/5)*5;return mins<60?`${mins} min`:`${Math.floor(mins/60)} h${mins%60?' '+String(mins%60).padStart(2,'0'):''}`;}
-function typeLabel(r){if(r.tags.roundtrip==='yes'&&!r.geometryAudit?.closed)return 'Boucle annoncée · tracé non fermé';if(r.tags['network:type']==='node_network')return 'Liaison points-nœuds';return r.loop?(r.inferredLoop?'Boucle estimée':'Boucle'):r.tags.roundtrip==='no'?'Linéaire':'Forme non précisée';}
 function symbol(r){return symbolHTML(r);}
 function ascentText(r){return r.ascent===null?'—':`≈ ${number(r.ascent)}`;}
 function profileSVG(r,small=false){return chartHTML(r,small);}
@@ -89,29 +90,65 @@ function syncRadiusControl(value=state.radius){
   input.value=radius;input.setAttribute('aria-valuetext',`${radius} kilomètres`);input.style.setProperty('--radius-progress',(radius-1)/49*100+'%');$('#radius-readout').value=`${radius} km`;return radius;
 }
 function setZone(){syncRadiusControl();circle.setLatLng([state.center[1],state.center[0]]).setRadius(state.radius*1000);centerMarker.setLatLng([state.center[1],state.center[0]]);map.fitBounds(circle.getBounds(),{padding:[35,35],maxZoom:13});}
-function updateHash(){const p=new URLSearchParams({lat:state.center[1].toFixed(5),lon:state.center[0].toFixed(5),r:state.radius,sport:state.activity,place:state.label});if(state.selected)p.set('id',state.selected);history.replaceState(history.state,'','#'+p);}
+const byId=id=>document.getElementById(id);
+function persist(){
+  try{
+    const gps=state.label==='votre position',digits=gps?3:5;
+    const zone=new URLSearchParams({lat:state.center[1].toFixed(digits),lon:state.center[0].toFixed(digits),place:gps?'la dernière zone':state.label,sport:state.activity,r:state.radius});
+    saveSettings(localStorage,byId,zone.toString());
+  }catch{}
+}
+function updateHash(){persist();const p=new URLSearchParams({lat:state.center[1].toFixed(5),lon:state.center[0].toFixed(5),r:state.radius,sport:state.activity,place:state.label});if(state.selected)p.set('id',state.selected);history.replaceState(history.state,'','#'+p);}
 const symbolLayers=L.layerGroup().addTo(map),junctionLayers=L.layerGroup().addTo(map);
 function routeByID(id){return state.routes.find(r=>String(r.id)===String(id))||variants.find(r=>String(r.id)===String(id));}
-function routeColour(r,i=0){const chosen=[...basket.keys()].indexOf(r.key);if(activeMode==='compose'&&chosen>=0)return PIECE_COLOURS[chosen];return ({red:'#bc343b',blue:'#226fae',green:'#287a54',yellow:'#a27f12',orange:'#c25e21',purple:'#8552a3',white:'#526b64',black:'#333'})[r.tags['osmc:symbol']?.split(':')[0]]||['#287a54','#4a855d','#236457','#6c8c42'][i%4];}
+function routeColour(r,i=0){const chosen=[...basket.keys()].indexOf(r.key);if((matching||activeMode==='compose')&&chosen>=0)return PIECE_COLOURS[chosen];return ({red:'#bc343b',blue:'#226fae',green:'#287a54',yellow:'#a27f12',orange:'#c25e21',purple:'#8552a3',white:'#526b64',black:'#333'})[r.tags['osmc:symbol']?.split(':')[0]]||['#287a54','#4a855d','#236457','#6c8c42'][i%4];}
+function mapChoice(id){
+  const route=routeByID(id);if(!route)return;
+  if(matching&&state.selected)return;
+  if(!matching)return selectRoute(id);
+  if(!matchOptions.includes(route))return;
+  toggleBasket(route);
+  if(basket.size>=2)calculateLoops(true);
+}
 function pickMap(latlng){
   if(pickingDeparture){variants=[];compositionDeparture=[latlng.lng,latlng.lat];pickingDeparture=false;$('#set-departure').classList.remove('active');showToast('Départ choisi. Calculez vos variantes.');renderComposer();if(compactViewport.matches)mobile?.navigate('compose');return;}
-  const point=[latlng.lng,latlng.lat],pixel=map.latLngToContainerPoint(latlng),near=filtered().map(r=>({r,near:closestPoint(point,r.paths)})).filter(x=>{const p=map.latLngToContainerPoint([x.near.point?.[1]||0,x.near.point?.[0]||0]);return p.distanceTo(pixel)<=14;}).sort((a,b)=>a.near.distance-b.near.distance);
-  const box=$('#map-picker');if(!near.length){box.hidden=true;return;}if(near.length===1){selectRoute(near[0].r.id);return;}
+  if(matching&&state.selected)return;
+  const point=[latlng.lng,latlng.lat],pixel=map.latLngToContainerPoint(latlng),near=(matching?matchOptions:filtered()).map(r=>({r,near:closestPoint(point,r.paths)})).filter(x=>{const p=map.latLngToContainerPoint([x.near.point?.[1]||0,x.near.point?.[0]||0]);return p.distanceTo(pixel)<=14;}).sort((a,b)=>a.near.distance-b.near.distance);
+  const box=$('#map-picker');if(!near.length){box.hidden=true;return;}if(near.length===1){box.hidden=true;mapChoice(near[0].r.id);return;}
   box.hidden=false;box.innerHTML=`<div class="picker-heading"><strong>${near.length} parcours ici</strong><button id="close-picker" aria-label="Fermer la liste">×</button></div>${near.slice(0,20).map(x=>`<button data-pick-route="${x.r.id}">${symbol(x.r)}<span>${e(x.r.name||x.r.ref)}<small>${km(x.r.length)} km · ${e(x.r.marking)}</small></span></button>`).join('')}`;
-  $('#close-picker').onclick=()=>box.hidden=true;$$('[data-pick-route]').forEach(b=>b.onclick=()=>{box.hidden=true;selectRoute(b.dataset.pickRoute);});
+  $('#close-picker').onclick=()=>box.hidden=true;$$('[data-pick-route]').forEach(b=>b.onclick=()=>{box.hidden=true;mapChoice(b.dataset.pickRoute);});
 }
 function refreshSymbols(){
-  symbolLayers.clearLayers();const occupied=[],selected=routeByID(state.selected),list=selected?.pieces?selected.pieces.map(p=>({...p,paths:[p.points],id:selected.id})):activeMode==='compose'?[...basket.values()]:filtered();
-  for(const r of list){if(selected&&selected.kind!=='composite'&&r.id!==selected.id)continue;const path=[...r.paths].sort((a,b)=>b.length-a.length)[0];if(!path?.length)continue;const visible=path.filter(c=>map.getBounds().contains([c[1],c[0]]));if(!visible.length)continue;const p=visible[Math.floor(visible.length/2)],xy=map.latLngToContainerPoint([p[1],p[0]]);if(occupied.some(q=>Math.abs(q.x-xy.x)<48&&Math.abs(q.y-xy.y)<48))continue;occupied.push(xy);if(occupied.length>30)break;
-    L.marker([p[1],p[0]],{icon:L.divIcon({className:'map-symbol',html:symbol(r),iconSize:[40,40],iconAnchor:[20,20]}),keyboard:true,title:r.name}).on('click',()=>selectRoute(r.id)).addTo(symbolLayers);
+  symbolLayers.clearLayers();const occupied=[],selected=routeByID(state.selected),list=selected?.pieces?selected.pieces.map(p=>({...p,paths:[p.points],id:selected.id})):matching?matchOptions:activeMode==='compose'?[...basket.values()]:filtered();
+  for(const r of list){if(selected&&selected.kind!=='composite'&&r.id!==selected.id)continue;const path=[...r.paths].sort((a,b)=>b.length-a.length)[0];if(!path?.length)continue;const bounds=map.getBounds(),size=map.getSize();
+    const visible=path.filter(c=>{
+      if(!bounds.contains([c[1],c[0]]))return false;
+      const pos=map.latLngToContainerPoint([c[1],c[0]]);
+      return pos.x>=15&&pos.x<=size.x-15&&pos.y>=65&&pos.y<=size.y-(matching&&!state.selected?105:28);
+    });if(!visible.length)continue;let p,xy;
+    for(const t of [.5,.25,.75,.1,.9]){p=visible[Math.floor(visible.length*t)];xy=map.latLngToContainerPoint([p[1],p[0]]);
+      if(!occupied.some(q=>Math.abs(q.x-xy.x)<44&&Math.abs(q.y-xy.y)<44))break;xy=null;}
+    if(!xy)continue;occupied.push(xy);if(occupied.length>30)break;
+    L.marker([p[1],p[0]],{icon:L.divIcon({className:'map-symbol',html:symbol(r),iconSize:[44,44],iconAnchor:[22,22]}),keyboard:true,title:(matching&&!state.selected?'Combiner avec ':'')+r.name}).on('click',event=>pickingDeparture?pickMap(event.latlng):mapChoice(r.id)).addTo(symbolLayers);
   }
 }
 map.on('zoomend moveend',refreshSymbols);
 function drawRoutes(list){
-  const signature=JSON.stringify([state.token,state.selected,activeMode,[...basket.keys()],...list.map(r=>r.key)]);if(signature===mapSignature)return;mapSignature=signature;routeLayers.clearLayers();
+  const bar=$('#combine-bar');
+  bar.hidden=!matching||!!state.selected;
+  if(matching){
+    matchOptions=joiningRoutes([...basket.values()],list);
+    const n=matchOptions.length;
+    $('#combine-hint').textContent=!basket.size?'Touchez un premier tracé':basket.size===3?'3 parcours sélectionnés':n?`Touchez un tracé en transparence · ${n} possible${n>1?'s':''}`:state.loading?'Recherche des jonctions…':'Aucun tronçon commun. Élargissez vos filtres.';
+    $('#undo-combine').hidden=!basket.size;
+    list=state.selected?[]:[...matchOptions,...basket.values()];
+  }
+  document.body.classList.toggle('matching',!bar.hidden);
+  const signature=JSON.stringify([state.token,state.selected,activeMode,matching,[...basket.keys()],...list.map(r=>r.key)]);if(signature===mapSignature)return;mapSignature=signature;routeLayers.clearLayers();
   list.forEach((r,i)=>{const active=String(state.selected)===String(r.id),chosen=basket.has(r.key),muted=!!state.selected&&!active||activeMode==='compose'&&!chosen;
-    const layer=L.polyline(r.paths.map(p=>p.map(c=>[c[1],c[0]])),{color:routeColour(r,i),weight:active||chosen?5:3,opacity:muted?.16:.8,bubblingMouseEvents:false}).addTo(routeLayers);layer.on('click',event=>pickMap(event.latlng));layer.bindTooltip(r.name||r.ref||'Parcours',{sticky:true});
-    layer.on('mouseover',()=>layer.setStyle({weight:6,opacity:1}));layer.on('mouseout',()=>layer.setStyle({weight:active||chosen?5:3,opacity:muted?.16:.8}));
+    const style={weight:active||chosen?5:matching?4:3,opacity:matching&&!state.selected?(chosen?1:.5):muted?.16:.8};
+    const layer=L.polyline(r.paths.map(p=>p.map(c=>[c[1],c[0]])),{color:routeColour(r,i),...style,bubblingMouseEvents:false}).addTo(routeLayers);layer.on('click',event=>pickMap(event.latlng));layer.bindTooltip(r.name||r.ref||'Parcours',{sticky:true});
+    layer.on('mouseover',()=>layer.setStyle({weight:6,opacity:1}));layer.on('mouseout',()=>layer.setStyle(style));
   });if(selectedLayer)selectedLayer.bringToFront?.();refreshSymbols();
 }
 function render(){
@@ -122,7 +159,7 @@ function render(){
   const signature=JSON.stringify([state.token,state.activity,[...basket.keys()],...list.map(r=>r.key)]);
   if(signature!==cardsSignature){
     cardsSignature=signature;
-    $('#route-list').innerHTML=list.map(r=>`<article class="route-card" data-id="${r.id}"><div class="route-card-main">${symbol(r)}<div class="route-copy"><h3><button class="route-open" type="button" aria-label="Voir ${e(r.name||r.ref)}">${e(r.name||r.ref||'Parcours sans nom')}</button></h3><div class="route-context"><span>${e(typeLabel(r))}</span>${r.ref?`<span>· ${e(r.ref)}</span>`:''}</div></div></div><button class="compose-card" type="button" data-compose="${r.id}" aria-label="${basket.has(r.key)?'Retirer':'Ajouter'} ${e(r.name)} ${basket.has(r.key)?'de':'à'} ma boucle">${basket.has(r.key)?'✓':'+'}</button><button class="save-card" type="button" aria-label="Enregistrer la fiche de ${e(r.name)}" title="Enregistrer la fiche"><svg viewBox="0 0 20 24"><path d="M4 3h12v18l-6-4-6 4z"/></svg></button><div class="route-stats"><span><strong>${km(r.length)} <small>km</small></strong></span><span title="Dénivelé positif estimé"><strong><span data-ascent>${ascentText(r)}</span> <small>m D+</small></strong></span></div><span class="card-chart-slot">${profileSVG(r,true)}</span><div class="route-footer"><span class="mark-tag ${r.marked?'':'unknown'}">${r.kind==='snowshoe'&&!r.tags['osmc:symbol']&&!r.tags.symbol?'Circuit hivernal OSM':r.marked?'Balisage renseigné':'Balisage à vérifier'}</span><span title="Distance à vol d’oiseau jusqu’au tracé">à ${r.nearest.distance<1000?number(r.nearest.distance/1000,1):number(r.nearest.distance/1000,0)} km</span></div></article>`).join('');
+    $('#route-list').innerHTML=list.map(r=>`<article class="route-card" data-id="${r.id}"><div class="route-card-main">${symbol(r)}<div class="route-copy"><h3><button class="route-open" type="button" aria-label="Voir ${e(r.name||r.ref)}">${e(r.name||r.ref||'Parcours sans nom')}</button></h3><div class="route-context"><span>${e(shapeLabel(r))}</span>${r.ref?`<span>· ${e(r.ref)}</span>`:''}</div></div></div><button class="compose-card" type="button" data-compose="${r.id}" aria-label="${basket.has(r.key)?'Retirer':'Ajouter'} ${e(r.name)} ${basket.has(r.key)?'de':'à'} ma boucle">${basket.has(r.key)?'✓':'+'}</button><button class="save-card" type="button" aria-label="Enregistrer la fiche de ${e(r.name)}" title="Enregistrer la fiche"><svg viewBox="0 0 20 24"><path d="M4 3h12v18l-6-4-6 4z"/></svg></button><div class="route-stats"><span><strong>${km(r.length)} <small>km</small></strong></span><span title="Dénivelé positif estimé"><strong><span data-ascent>${ascentText(r)}</span> <small>m D+</small></strong></span></div><span class="card-chart-slot">${profileSVG(r,true)}</span><div class="route-footer"><span class="mark-tag ${r.marked?'':'unknown'}">${r.kind==='snowshoe'&&!r.tags['osmc:symbol']&&!r.tags.symbol?'Circuit hivernal OSM':r.marked?'Balisage renseigné':'Balisage à vérifier'}</span><span title="Distance à vol d’oiseau jusqu’au tracé">à ${r.nearest.distance<1000?number(r.nearest.distance/1000,1):number(r.nearest.distance/1000,0)} km</span></div></article>`).join('');
   }
   const byID=new Map(list.map(r=>[String(r.id),r]));
   $$('.route-card').forEach(card=>{const r=byID.get(card.dataset.id);if(!r)return;card.classList.toggle('selected',String(r.id)===String(state.selected));const value=ascentText(r);if(card.querySelector('[data-ascent]').textContent!==value)card.querySelector('[data-ascent]').textContent=value;const slot=card.querySelector('.card-chart-slot');if(r.profile&&!slot.hasChildNodes())slot.innerHTML=profileSVG(r,true);});
@@ -141,9 +178,12 @@ function render(){
 }
 function scheduleRender(){clearTimeout(renderTimer);renderTimer=setTimeout(render,180);}
 
-async function choosePlace(center,label){$('#place-input').blur();closeDetail();state.center=center;state.label=label;$('#place-results').hidden=true;setZone();updateHash();await discover();}
+async function choosePlace(center,label){
+  if(matching)endMatching();
+  basket.clear();variants=[];compositionDeparture=null;calculation++;renderComposer();
+  $('#place-input').blur();closeDetail();state.center=center;state.label=label;$('#place-results').hidden=true;setZone();updateHash();await discover();}
 async function discover(){
-  if(basket.size&&[...basket.values()].some(r=>r.kind!==flavour(state.activity))){basket.clear();variants=[];renderComposer();}
+  if(basket.size&&[...basket.values()].some(r=>r.kind!==flavour(state.activity))){basket.clear();variants=[];compositionDeparture=null;calculation++;matching=false;renderComposer();}
   controller?.abort();controller=new AbortController();const signal=controller.signal, token=++state.token;profileRun++;
   state.routes=[];state.pending=[];state.loading=true;state.errors=0;state.seed=false;render();status('Recherche des itinéraires dans cette zone…',true);updateHash();
   const kind=flavour(state.activity), useSeed=kind==='hiking'&&seed&&!$('#longroutes').checked&&Date.now()-new Date(seed.retrievedAt).getTime()<7*864e5&&closestPoint(state.center,[[seed.center]]).distance<20&&state.radius<=10;
@@ -176,23 +216,23 @@ async function loadBatch(token=state.token,signal=controller.signal){
   state.loading=false;
   const tail=state.rawCount===100?' Limite de 100 résultats : réduisez le rayon pour une vue plus complète.':'';
   status((state.errors?`${state.errors} fiches n’ont pas pu être chargées. `:'')+(state.activity==='snowshoe'?'Circuits hivernaux renseignés dans OpenStreetMap. Enneigement non vérifié.':'Balisage renseigné dans OpenStreetMap, non vérifié sur place.')+tail,false,state.errors>0&&state.routes.length===0);render();enrichProfiles();
-  if(state.selected){const r=state.routes.find(x=>String(x.id)===String(state.selected));if(r)selectRoute(r.id,false);}
+  if(state.selected&&$('#detail').hidden){const r=state.routes.find(x=>String(x.id)===String(state.selected));if(r)selectRoute(r.id);}
 }
 
-async function fetchProfile(route,{fallback=false,force=false}={}){
-  if(!force&&route.profileState==='loaded'&&!route.profile?.partial)return;
-  if(profileJobs.has(route.key)){await profileJobs.get(route.key);if(fallback&&route.profileState!=='loaded')return fetchProfile(route,{fallback});return;}
+async function fetchProfile(route,{fallback=false}={}){
+  if((route.triedFallback&&route.profileState!=='loading')||(route.profileState==='loaded'&&!route.profile?.partial))return;
+  if(profileJobs.has(route)){await profileJobs.get(route);if(fallback&&(!route.profile||route.profile.partial)&&!route.triedFallback)return fetchProfile(route,{fallback});return;}
   route.profileState='loading';let profile=route.profile;
   const job=(async()=>{try{
-    if(!force&&route.kind!=='composite'){try{const key='profile:'+route.key;let data=await cacheGet(key);if(!data){data=await json(`${API[route.kind]}/details/relation/${route.id}/way-elevation?simplify=30`,{timeout:18000});cachePut(key,data);}profile=buildProfile(route,data)||profile;}catch{}}
-    if(fallback&&(!profile||profile.partial||force)){
-      const sections=samplePaths(route.paths,90,800),points=sections.flat();let failed=false;
-      for(let i=0;i<points.length;i+=100){const batch=points.slice(i,i+100),lat=batch.map(p=>p.point[1].toFixed(5)).join(','),lon=batch.map(p=>p.point[0].toFixed(5)).join(','),key='terrain:'+lat+':'+lon;try{let data=await cacheGet(key);if(!data){data=await json(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`,{timeout:16000});cachePut(key,data);}batch.forEach((p,j)=>{if(Number.isFinite(data.elevation?.[j]))p.elevation=data.elevation[j];});}catch{failed=true;break;}}
+    if(route.kind!=='composite'){try{const key='profile:'+route.key;let data=await cacheGet(key);if(!data){data=await json(`${API[route.kind]}/details/relation/${route.id}/way-elevation?simplify=30`,{timeout:18000});cachePut(key,data);}profile=buildProfile(route,data)||profile;}catch{}}
+    if(fallback&&(!profile||profile.partial)){
+      route.triedFallback=true;const sections=samplePaths(route.paths,90,800),points=sections.flat();
+      for(let i=0;i<points.length;i+=100){const batch=points.slice(i,i+100),lat=batch.map(p=>p.point[1].toFixed(5)).join(','),lon=batch.map(p=>p.point[0].toFixed(5)).join(','),key='terrain:'+lat+':'+lon;try{let data=await cacheGet(key);if(!data){data=await json(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`,{timeout:16000});cachePut(key,data);}batch.forEach((p,j)=>{if(Number.isFinite(data.elevation?.[j]))p.elevation=data.elevation[j];});}catch{break;}}
       const alternative=makeProfile(sections,'Copernicus GLO-90 / Open-Meteo · 90 m');if(alternative&&(!profile||alternative.coverage>=profile.coverage))profile=alternative;
-      if(failed&&String(state.selected)===String(route.id))showToast('Modèle de secours indisponible : les altitudes déjà connues sont conservées.');
+
     }
     route.profile=profile;route.ascent=profile?.ascent??null;route.descent=profile?.descent??null;route.profileState=profile?'loaded':'unavailable';
-  }catch{route.profileState='unavailable';}finally{profileJobs.delete(route.key);scheduleRender();if(String(state.selected)===String(route.id))renderDetail(route);if(activeMode==='compose')renderComposer();}})();profileJobs.set(route.key,job);return job;
+  }catch{route.profileState='unavailable';}finally{profileJobs.delete(route);scheduleRender();if(routeByID(state.selected)===route)renderDetail(route);if(activeMode==='compose'&&variants.includes(route))renderComposer();}})();profileJobs.set(route,job);return job;
 }
 async function enrichProfiles(){
   const run=++profileRun,token=state.token;
@@ -209,7 +249,7 @@ function updateSheetHeight(){
   const el=$('#detail');
   el.classList.toggle('sheet-expanded',state.sheetExpanded);
   el.classList.toggle('sheet-peek',!state.sheetExpanded);
-  const toggle=$('#sheet-toggle');if(toggle){toggle.textContent=state.sheetExpanded?'Réduire la fiche':'Détails et roadbook';toggle.setAttribute('aria-expanded',String(state.sheetExpanded));}
+  const toggle=$('#sheet-toggle');if(toggle){toggle.textContent=state.sheetExpanded?'Réduire la fiche':'Détails du parcours';toggle.setAttribute('aria-expanded',String(state.sheetExpanded));}
   if(compactViewport.matches&&!el.hidden){const height=Math.ceil(el.getBoundingClientRect().height);if(document.body.style.getPropertyValue('--sheet-height')!==height+'px'){document.body.style.setProperty('--sheet-height',height+'px');syncMapSize();}}
 }
 function setSheetExpanded(value){state.sheetExpanded=value;$('#detail').scrollTop=0;updateSheetHeight();syncMapSize();}
@@ -231,6 +271,7 @@ function unlockDetail(restoreFocus=true){
 function closeDetail(){mobile?.detailClosed();state.selected=null;state.sheetExpanded=false;$('#detail').hidden=true;if(selectedLayer){map.removeLayer(selectedLayer);selectedLayer=null;}if(accessMarker){map.removeLayer(accessMarker);accessMarker=null;}if(profileMarker){map.removeLayer(profileMarker);profileMarker=null;}junctionLayers.clearLayers();unlockDetail();syncTouchMode();render();updateHash();}
 async function selectRoute(id,fit=true){
   const route=routeByID(id);if(!route)return;
+  $('#map-picker').hidden=true;
   const opening=$('#detail').hidden||String(state.selected)!==String(route.id);
   if(opening)state.sheetExpanded=false;
   mobile?.detailOpened(route.id);state.selected=route.id;$('#detail').hidden=false;$('#detail').scrollTop=0;renderDetail(route);render();updateHash();
@@ -244,25 +285,29 @@ async function selectRoute(id,fit=true){
 }
 function renderDetail(r){
   if(String(state.selected)!==String(r.id))return;const el=$('#detail'),scroll=el.scrollTop,focused=el.contains(document.activeElement)?document.activeElement.id:null;
-  el.innerHTML=panelHTML(r,{basket:basket.has(r.key)});el.scrollTop=scroll;updateSheetHeight();if(focused)document.getElementById(focused)?.focus({preventScroll:true});
-  $('#sheet-toggle').onclick=()=>setSheetExpanded(!state.sheetExpanded);$('#close-detail').onclick=()=>mobile?mobile.closeDetail():closeDetail();
-  $('#compose-add')?.addEventListener('click',()=>{toggleBasket(r);renderDetail(r);});
-  $('#download-sheet').onclick=()=>downloadSheet(r);$('#download-gpx').onclick=async()=>{if(r.paths.length!==1){$('#gpx-parts').scrollIntoView({block:'center',behavior:'smooth'});return;}await exportRoute(r);};
-  $$('[data-export-part]').forEach(b=>b.onclick=()=>exportRoute(r,Number(b.dataset.exportPart)));
-  $('#calculate-relief').onclick=()=>{fetchProfile(r,{fallback:true,force:true});renderDetail(r);};
+  el.innerHTML=panelHTML(r);
+  const options=variants.filter(v=>!v.savedID);
+  if(options.includes(r)&&options.length>1){
+    el.querySelector('.detail-heading').insertAdjacentHTML('afterend',`<div class="variant-tabs" aria-label="Variantes">${options.map(v=>`<button data-option="${v.id}" aria-pressed="${v===r}">${km(v.length)} km</button>`).join('')}</div>`);
+    $$('[data-option]').forEach(b=>b.onclick=()=>selectRoute(b.dataset.option));
+  }
+  el.scrollTop=scroll;updateSheetHeight();if(focused)document.getElementById(focused)?.focus({preventScroll:true});
+  $('#sheet-toggle').onclick=()=>setSheetExpanded(!state.sheetExpanded);$('#close-detail').onclick=()=>compactViewport.matches&&mobile?mobile.closeDetail():closeDetail();
+  $('#compose-add')?.addEventListener('click',()=>startMatching(r));
+  $('#download-sheet').onclick=()=>downloadSheet(r);$('#download-gpx').onclick=()=>exportRoute(r);
   $('#save-loop')?.addEventListener('click',()=>saveLoop(r));
   $$('[data-step]').forEach(b=>b.onclick=()=>{const p=r.pieces[Number(b.dataset.step)];map.fitBounds(L.latLngBounds(p.points.map(c=>[c[1],c[0]])),routeFitPadding(compactViewport.matches,innerWidth,innerHeight));L.popup().setLatLng([p.points[0][1],p.points[0][0]]).setContent(`<strong>${e(p.name)}</strong><br>${e(p.marking)}`).openOn(map);});
 }
-async function exportRoute(r,pathIndex=null){try{if(r.profileState==='idle'||r.profileState==='loading')await fetchProfile(r,{fallback:true});download(toGPX(r,{pathIndex}),filename(r)+(pathIndex===null?'':'-morceau-'+(pathIndex+1))+'.gpx','application/gpx+xml');showToast('GPX exporté : importez le tracé d’origine dans Komoot.');}catch(error){showToast(error.message);}}
+async function exportRoute(r){try{if(!r.triedFallback&&(!r.profile||r.profile.partial))await fetchProfile(r,{fallback:true});download(toGPX(r),filename(r)+'.gpx','application/gpx+xml');showToast('GPX exporté : importez le tracé d’origine dans Komoot.');}catch(error){showToast(error.message);}}
 function filename(r){return 'Balise-'+String(r.name||r.id).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9-]+/g,'-').slice(0,85);}
 function download(content,name,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-function downloadSheet(r){download(sheetHTML(r),filename(r)+'-roadbook.html','text/html');showToast('Roadbook enregistré, consultable sans connexion.');}
+function downloadSheet(r){download(sheetHTML(r),filename(r)+'-roadbook.html','text/html');showToast('Fiche enregistrée, consultable sans connexion.');}
 
 $('#route-list').addEventListener('click',event=>{const card=event.target.closest('.route-card');if(card){const r=state.routes.find(r=>String(r.id)===card.dataset.id);if(event.target.closest('.compose-card')){toggleBasket(r);return;}if(event.target.closest('.save-card'))downloadSheet(r);else selectRoute(r.id);return;}if(event.target.closest('#retry'))discover();if(event.target.closest('#empty-reset')){resetFilters();if(state.radius<50){state.radius=state.radius<15?15:Math.min(50,state.radius*2);$('#radius').value=state.radius;}setZone();discover();}const preset=event.target.closest('[data-preset]');if(preset){const p=PRESETS[Number(preset.dataset.preset)];choosePlace(p.center,p.name);}});
 $('#route-list').addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.route-card')){event.preventDefault();selectRoute(event.target.dataset.id);}});
 function toggleFilters(open){$('#filters').hidden=!open;$('#filter-toggle').setAttribute('aria-expanded',String(open));mobile?.filterChanged(open);}
 $('#filter-toggle').addEventListener('click',()=>toggleFilters($('#filters').hidden));
-$('#apply-filters').addEventListener('click',()=>{toggleFilters(false);if(compactViewport.matches){if(mobile?.view!=='compose')mobile?.navigate('list');}else $('.results-toolbar').focus({preventScroll:true});});
+$('#apply-filters').addEventListener('click',()=>{toggleFilters(false);if(compactViewport.matches){if(!matching&&mobile?.view!=='compose')mobile?.navigate('list');}else $('.results-toolbar').focus({preventScroll:true});});
 document.addEventListener('pointerdown',event=>{if(!compactViewport.matches&&!$('#filters').hidden&&!event.target.closest('#filters,#filter-toggle'))toggleFilters(false);});
 function resetFilters(){for(const [name,max] of [['distance',200],['climb',6000]]){for(const suffix of ['lo','min'])$('#'+name+'-'+suffix).value=0;for(const suffix of ['hi','max'])$('#'+name+'-'+suffix).value=max;syncRange(name,max);}
   $('#loops').checked=false;$('#marked').checked=true;$('#longroutes').checked=false;$('#unknown-ascent').checked=true;for(const id of ['shape','continuity','network','surface','difficulty','operator'])$('#'+id).value='all';$('#route-query').value='';}
@@ -289,17 +334,22 @@ $('#place-form').addEventListener('submit',async event=>{
   finally{$('#place-submit').disabled=false;$('#place-submit').textContent='Chercher';}
 });
 $$('.about-open').forEach(button=>button.addEventListener('click',()=>$('#about-dialog').showModal()));$('#close-about').addEventListener('click',()=>$('#about-dialog').close());$('#about-dialog').addEventListener('click',event=>{if(event.target===$('#about-dialog')){const r=event.currentTarget.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.currentTarget.close();}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#about-dialog').open){if(!$('#filters').hidden){toggleFilters(false);$('#filter-toggle').focus({preventScroll:true});}else closeDetail();}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#about-dialog').open){if(!$('#filters').hidden){toggleFilters(false);$('#filter-toggle').focus({preventScroll:true});}else if(matching&&!state.selected)endMatching();else closeDetail();}});
 $('#mobile-results').addEventListener('click',()=>{if(state.selected)closeDetail();$('.results-toolbar').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});});
 $('#back-to-map').addEventListener('click',()=>{$('.map-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});syncMapSize();});
 
 async function init(){
-  try{const p=new URLSearchParams(location.hash.slice(1)),lat=Number(p.get('lat')),lon=Number(p.get('lon'));if(p.has('lat')&&p.has('lon')&&Math.abs(lat)<85&&Math.abs(lon)<=180){state.center=[lon,lat];state.label=p.get('place')||'le point choisi';}if(p.has('r')&&Number.isInteger(Number(p.get('r')))&&Number(p.get('r'))>=1&&Number(p.get('r'))<=50)state.radius=Number(p.get('r'));if(['hiking','running','cycling','mtb','snowshoe'].includes(p.get('sport')))state.activity=p.get('sport')==='running'?'hiking':p.get('sport');if(/^\d+$/.test(p.get('id')||''))state.selected=p.get('id');}catch{}
+  let saved='';
+  try{saved=loadSettings(localStorage,byId);}catch{}
+  syncRange('distance',200);syncRange('climb',6000);
+  try{const p=new URLSearchParams(saved);
+    for(const [key,value] of new URLSearchParams(location.hash.slice(1)))p.set(key,value);
+    const lat=Number(p.get('lat')),lon=Number(p.get('lon'));if(p.has('lat')&&p.has('lon')&&Math.abs(lat)<85&&Math.abs(lon)<=180){state.center=[lon,lat];state.label=p.get('place')||'le point choisi';}if(p.has('r')&&Number.isInteger(Number(p.get('r')))&&Number(p.get('r'))>=1&&Number(p.get('r'))<=50)state.radius=Number(p.get('r'));if(['hiking','running','cycling','mtb','snowshoe'].includes(p.get('sport')))state.activity=p.get('sport')==='running'?'hiking':p.get('sport');if(/^\d+$/.test(p.get('id')||''))state.selected=p.get('id');}catch{}
   $('#radius').value=state.radius;$$('[data-activity]').forEach(b=>{const active=b.dataset.activity===state.activity;b.classList.toggle('active',active);b.setAttribute('aria-pressed',active);});$('#running-note').hidden=state.activity!=='snowshoe';$('#running-note').textContent='Parcours hivernaux renseignés dans OSM. Enneigement et ouverture à vérifier localement.';
   setZone();
   try{seed=await json('./data/genappe.json',{timeout:6000});if(Date.now()-new Date(seed.retrievedAt).getTime()<7*864e5)for(const x of seed.routes)memory.set(`detail:hiking:${x.summary.id}`,x.detail);}catch{}
   await discover();
-  if(state.selected){const r=state.routes.find(r=>String(r.id)===String(state.selected));if(r)selectRoute(r.id);}
+  if(state.selected&&$('#detail').hidden){const r=state.routes.find(r=>String(r.id)===String(state.selected));if(r)selectRoute(r.id);else {state.selected=null;updateHash();render();}}
 }
 setupV2();
 init();
@@ -310,21 +360,75 @@ function syncRange(name,maximum,changed='lo'){
   $('#'+(name==='distance'?'length':'ascent')).value=a===0&&b===maximum?'all':`${a}-${b===maximum?99999:b}`;
   lo.parentElement.style.setProperty('--from',a/maximum*100+'%');lo.parentElement.style.setProperty('--to',b/maximum*100+'%');
 }
-function toggleBasket(r){if(basket.has(r.key))basket.delete(r.key);else{if(basket.size>=3){showToast('Trois parcours maximum. Retirez un parcours avant d’en ajouter un autre.');return;}basket.set(r.key,r);}variants=[];renderComposer();render();}
-function switchMode(mode){activeMode=mode;closeDetail();$('#compose-panel').hidden=mode!=='compose';$('#mode-explore').classList.toggle('active',mode==='explore');$('#mode-compose').classList.toggle('active',mode==='compose');$('#mode-explore').setAttribute('aria-pressed',mode==='explore');$('#mode-compose').setAttribute('aria-pressed',mode==='compose');$('#set-departure').hidden=mode!=='compose';renderComposer();mapSignature='';render();syncMapSize();}
+function endMatching(){
+  matching=false;pickingDeparture=false;calculation++;
+  $('#map-picker').hidden=true;$('#set-departure').classList.remove('active');render();
+}
+function startMatching(r){
+  if(r&&basket.size&&!basket.has(r.key)&&!joiningRoutes([...basket.values()],[r]).length&&basket.size<3){showToast('Aucun tronçon commun avec votre sélection. Retirez-la dans Ma boucle.');return;}
+  if(r&&!basket.has(r.key)&&basket.size>=3){showToast('Retirez un parcours dans Ma boucle pour en ajouter un autre.');return;}
+  if(compactViewport.matches)mobile.navigate('map');
+  else if(activeMode==='compose')switchMode('explore');
+  if(state.selected)closeDetail();
+  matching=true;
+  if(r&&!basket.has(r.key))toggleBasket(r);else render();
+  requestAnimationFrame(()=>{
+    map.invalidateSize();
+    if(basket.size){
+      const bounds=L.latLngBounds([...basket.values()].flatMap(r=>r.paths.flat().map(([x,y])=>[y,x])));
+      map.fitBounds(bounds,{paddingTopLeft:[32,70],paddingBottomRight:[32,95],maxZoom:14});
+    }
+  });
+  if(r&&basket.size>=2)calculateLoops(true);
+}
+function toggleBasket(r){calculation++;if(basket.has(r.key))basket.delete(r.key);else{if(basket.size>=3){showToast('Trois parcours maximum. Retirez un parcours avant d’en ajouter un autre.');return;}basket.set(r.key,r);}variants=[];renderComposer();render();}
+function switchMode(mode){if(matching)calculation++;matching=false;pickingDeparture=false;$('#map-picker').hidden=true;$('#set-departure').classList.remove('active');activeMode=mode;closeDetail();$('#compose-panel').hidden=mode!=='compose';$('#mode-explore').classList.toggle('active',mode==='explore');$('#mode-compose').classList.toggle('active',mode==='compose');$('#mode-explore').setAttribute('aria-pressed',mode==='explore');$('#mode-compose').setAttribute('aria-pressed',mode==='compose');$('#set-departure').hidden=mode!=='compose';renderComposer();mapSignature='';render();syncMapSize();}
 function savedLoops(){try{const data=JSON.parse(localStorage.getItem('balise-loops-v2')||'[]');if(!Array.isArray(data))return [];return data.slice(0,10).filter(r=>r.kind==='composite'&&r.paths?.length===1&&r.paths[0].length>=3&&r.paths[0].length<=60000&&r.paths[0].every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85)&&Array.isArray(r.pieces)).map(r=>({...r,pieces:r.pieces.map(p=>({...p,color:PIECE_COLOURS.includes(p.color)?p.color:PIECE_COLOURS[0]}))}));}catch{return [];}}
-function saveLoop(r){try{const saved=savedLoops(),item=JSON.parse(JSON.stringify(r));item.savedID=Date.now().toString(36);saved.unshift(item);localStorage.setItem('balise-loops-v2',JSON.stringify(saved.slice(0,10)));showToast('Boucle enregistrée sur cet appareil. Retrouvez-la dans Ma boucle.');renderComposer();}catch{showToast('Stockage local indisponible ou plein. Gardez le GPX et le roadbook.');}}
+function saveLoop(r){try{const saved=savedLoops(),item=JSON.parse(JSON.stringify(r));item.savedID=Date.now().toString(36);saved.unshift(item);localStorage.setItem('balise-loops-v2',JSON.stringify(saved.slice(0,10)));showToast('Boucle enregistrée sur cet appareil. Retrouvez-la dans Ma boucle.');renderComposer();}catch{showToast('Stockage local indisponible ou plein. Gardez le GPX.');}}
+async function calculateLoops(preview){
+  const run=++calculation;
+  const report=msg=>{if(preview)showToast(msg);else $('#compose-feedback').textContent=msg;};
+  $('#calculate-loops').disabled=true;
+  if(!preview)report('Recherche de boucles…');
+  await new Promise(done=>setTimeout(done,0));
+  if(run!==calculation)return;
+  try{
+    const result=composeLoops([...basket.values()],compositionDeparture||state.center,{
+      minDistance:Number($('#distance-min').value)*1000,maxDistance:Number($('#distance-max').value)*1000
+    });
+    let items=result.variants;
+    if(!items.length){if(preview&&run===calculation)toggleBasket([...basket.values()].at(-1));report(result.reason);return;}
+    const ascent=$('#ascent').value;
+    if(ascent!=='all'){
+      const [lo,hi]=ascent.split('-').map(Number);
+      if(preview)report('Vérification du dénivelé…');
+      for(const r of items){await fetchProfile(r,{fallback:true});if(run!==calculation)return;}
+      items=items.filter(r=>r.ascent===null?$('#unknown-ascent').checked:r.ascent>=lo&&r.ascent<=hi);
+      if(!items.length){if(preview)toggleBasket([...basket.values()].at(-1));report('Aucune variante dans cette plage de dénivelé.');return;}
+    }
+    variants=items;renderComposer();
+    if(preview)selectRoute(variants[0].id);
+    else $('#compose-feedback').textContent='Choisissez une variante pour voir le tracé et les changements de balisage.';
+    for(const r of items){if(run!==calculation)return;if(r.profileState==='idle')await fetchProfile(r,{fallback:true});}
+  }catch{report('Calcul impossible. Essayez des circuits plus courts.');}
+  finally{if(run===calculation)$('#calculate-loops').disabled=basket.size<2;}
+}
 function renderComposer(){
   $('#basket-count').textContent=basket.size;const panel=$('#compose-panel');if(!panel)return;const saved=savedLoops();
-  panel.innerHTML=`<h2>Composer une boucle</h2><p>Choisissez 2 ou 3 parcours qui partagent des chemins. Les variantes reviennent au départ proposé sur les tracés sélectionnés.</p><div class="basket-list">${[...basket.values()].map((r,i)=>`<div style="--piece:${PIECE_COLOURS[i]}">${symbol(r)}<strong>${e(r.name||r.ref)}</strong><button type="button" data-remove="${e(r.key)}" aria-label="Retirer ${e(r.name)}">×</button></div>`).join('')||'<p class="empty-basket">Dans Explorer, utilisez le bouton + d’un parcours ou « Ajouter à ma boucle » dans sa fiche.</p>'}</div><p class="fine-print" id="departure-description">${compositionDeparture?`Départ choisi : ${compositionDeparture[1].toFixed(5)}, ${compositionDeparture[0].toFixed(5)}.`:'Départ proposé au plus près du centre de recherche.'} Vous pouvez choisir le départ sur la carte.</p><div class="compose-actions"><button id="choose-departure" type="button">Choisir le départ sur la carte</button><button id="calculate-loops" class="primary" type="button" ${basket.size<2?'disabled':''}>Proposer mes boucles</button></div><p id="compose-feedback" role="status"></p><div class="variant-list">${variants.map((r,i)=>`<button type="button" data-variant="${r.id}"><span class="variant-name">${e(r.name)}</span><strong>${km(r.length)} km <span>· ${r.ascent===null?'D+ en cours / indisponible':number(r.ascent)+' m D+'}</span></strong><small>${r.pieces.length} morceaux de balisage · boucle continue</small><span class="piece-strip">${r.pieces.map(p=>`<i style="background:${p.color};flex:${p.length}"></i>`).join('')}</span></button>`).join('')}</div>${saved.length?`<details class="saved-loops"><summary>Mes boucles enregistrées (${saved.length})</summary>${saved.map((r,i)=>`<div><button data-saved="${i}" type="button">${e(r.name)} · ${km(r.length)} km</button><button data-delete-saved="${i}" type="button" aria-label="Supprimer cette boucle enregistrée">×</button></div>`).join('')}</details>`:''}<p class="fine-print">Maximum 3 variantes, calcul limité à 200 km, sans recherche exhaustive. L’intervalle de distance des filtres s’applique aux boucles proposées. Les jonctions utilisent les points des données OSM ; la praticabilité et les restrictions restent à vérifier.</p>`;
-  $$('[data-remove]').forEach(b=>b.onclick=()=>{basket.delete(b.dataset.remove);variants=[];renderComposer();render();});
+  panel.innerHTML=`<h2>Composer une boucle</h2><p>Choisissez deux ou trois parcours qui partagent des chemins.</p><div class="basket-list">${[...basket.values()].map((r,i)=>`<div style="--piece:${PIECE_COLOURS[i]}">${symbol(r)}<strong>${e(r.name||r.ref)}</strong><button type="button" data-remove="${e(r.key)}" aria-label="Retirer ${e(r.name)}">×</button></div>`).join('')||''}</div><p class="fine-print" id="departure-description">${compositionDeparture?`Départ choisi : ${compositionDeparture[1].toFixed(5)}, ${compositionDeparture[0].toFixed(5)}.`:'Départ proposé au plus près du centre de recherche.'} Vous pouvez choisir le départ sur la carte.</p><div class="compose-actions"><button id="combine-map" type="button" ${basket.size>=3?'hidden':''}>Choisir sur la carte</button><button id="choose-departure" type="button">Choisir le départ sur la carte</button><button id="calculate-loops" class="primary" type="button" ${basket.size<2?'disabled':''}>Proposer mes boucles</button></div><p id="compose-feedback" role="status"></p><div class="variant-list">${variants.map((r,i)=>`<button type="button" data-variant="${r.id}"><span class="variant-name">${e(r.name)}</span><strong>${km(r.length)} km <span>· ${r.ascent===null?'D+ en attente':number(r.ascent)+' m D+'}</span></strong><small>${r.pieces.length} sections · boucle continue</small><span class="piece-strip">${r.pieces.map(p=>`<i style="background:${p.color};flex:${p.length}"></i>`).join('')}</span></button>`).join('')}</div>${saved.length?`<details class="saved-loops"><summary>Mes boucles enregistrées (${saved.length})</summary>${saved.map((r,i)=>`<div><button data-saved="${i}" type="button">${e(r.name)} · ${km(r.length)} km</button><button data-delete-saved="${i}" type="button" aria-label="Supprimer cette boucle enregistrée">×</button></div>`).join('')}</details>`:''}<p class="fine-print">Maximum 3 variantes, calcul limité à 200 km, sans recherche exhaustive. L’intervalle de distance des filtres s’applique aux boucles proposées. Les jonctions utilisent les points des données OSM ; la praticabilité et les restrictions restent à vérifier.</p>`;
+  $$('[data-remove]').forEach(b=>b.onclick=()=>toggleBasket(basket.get(b.dataset.remove)));
+  $('#combine-map').onclick=()=>startMatching();
   $('#choose-departure').onclick=()=>{if(compactViewport.matches){mobile?.navigate('map');activeMode='compose';$('#set-departure').hidden=false;render();}pickingDeparture=true;$('#set-departure').classList.add('active');showToast('Touchez un point de départ sur la carte.');$('.map-section').scrollIntoView({block:'start'});};
-  $('#calculate-loops').onclick=async()=>{if([...basket.values()].some(r=>r.tags.oneway==='yes'||r.tags['oneway:foot']==='yes'||['clockwise','anticlockwise','counterclockwise','forward','backward'].includes(r.tags.direction))){$('#compose-feedback').textContent='Un parcours impose un sens unique. La composition de cette version ne traite pas ces contraintes : choisissez un autre parcours.';return;}const button=$('#calculate-loops');button.disabled=true;$('#compose-feedback').textContent='Recherche de boucles sur les tronçons communs…';await new Promise(r=>setTimeout(r,0));try{const max=Number($('#distance-max').value),result=composeLoops([...basket.values()],compositionDeparture||state.center,{minDistance:Number($('#distance-min').value)*1000,maxDistance:max*1000});variants=result.variants;renderComposer();$('#compose-feedback').textContent=result.reason||(result.limited?'Variantes trouvées dans la limite de calcul.':'Choisissez une variante pour voir le tracé et le roadbook.');for(const r of variants)await fetchProfile(r,{fallback:true});const ascent=$('#ascent').value;if(ascent!=='all'){const [lo,hi]=ascent.split('-').map(Number);variants=variants.filter(r=>r.ascent===null?$('#unknown-ascent').checked:r.ascent>=lo&&r.ascent<=hi);renderComposer();if(!variants.length)$('#compose-feedback').textContent='Aucune variante ne correspond au filtre D+. Élargissez cet intervalle.';}}catch{showToast('Composition impossible avec cette sélection. Essayez des circuits plus courts.');}finally{const b=$('#calculate-loops');if(b)b.disabled=basket.size<2;}};
+  $('#calculate-loops').onclick=()=>calculateLoops(false);
   $$('[data-variant]').forEach(b=>b.onclick=()=>selectRoute(b.dataset.variant));
   $$('[data-saved]').forEach(b=>b.onclick=()=>{const r=saved[Number(b.dataset.saved)];r.id='saved-'+r.savedID;r.key=r.id;if(!variants.some(x=>x.id===r.id))variants.push(r);selectRoute(r.id);});
   $$('[data-delete-saved]').forEach(b=>b.onclick=()=>{try{saved.splice(Number(b.dataset.deleteSaved),1);localStorage.setItem('balise-loops-v2',JSON.stringify(saved));renderComposer();}catch{showToast('Stockage indisponible.');}});
 }
 function setupV2(){
+  document.addEventListener('change',ev=>{if(ev.target.closest('#filters,#sort'))persist();});
+  $('#reset-filters').addEventListener('click',persist);
+  $('#stop-combine').onclick=()=>endMatching();
+  $('#undo-combine').onclick=()=>{const r=[...basket.values()].at(-1);if(r)toggleBasket(r);};
   $('#mode-explore').onclick=()=>switchMode('explore');$('#mode-compose').onclick=()=>switchMode('compose');
   mobile=createMobileNavigation({compact:compactViewport,onView:view=>switchMode(view==='compose'?'compose':'explore'),onDetail:id=>id?selectRoute(id):closeDetail(),onFilters:toggleFilters,onExpand:setSheetExpanded,isExpanded:()=>state.sheetExpanded});
   $('.brand').addEventListener('click',event=>{if(compactViewport.matches){event.preventDefault();mobile.navigate('map');}});

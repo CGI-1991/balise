@@ -94,3 +94,12 @@ Limite : les cadres reproduisent les dimensions CSS, pas un appareil iOS physiqu
 - Le rayon est un curseur natif de 1 à 50 km, pas de 1 km. L’événement `input` actualise uniquement la valeur et le cercle ; `change` déclenche une recherche si le rayon a réellement changé. L’annulation du pointeur restitue le rayon actif.
 - Contrôle dans Chromium sur cadre 320 × 568 : zone tactile du curseur haute de 44 px, largeur de page 320 px sans débordement. Ouverture d’un lien à 17 km correctement restaurée, glissement réel à 37 km puis flèche clavier à 36 km, valeur et paramètre `r` synchronisés. Affichage également contrôlé sur ordinateur.
 - Les 48 tests existants passent. Aucun essai supplémentaire sur iPhone physique.
+
+## Balise 2.2.0 — formes, export et combinaison tactile
+
+- `npm run check` valide les modules et 67 tests. Les géométries d’essai couvrent un même trajet découpé différemment au retour, une boucle parcourue deux fois dans le même sens, des retours déjà fournis mais désordonnés, une boucle à accès commun, de vraies coupures, les sens uniques et les filtres.
+- Les Balcons de La Bresse (VTT, OSM 13964440) passent de trois parties sur un seul réseau à une boucle de 12 835,62 m. Le calcul reprend 425,19 m d’arêtes existantes. Le contrôle avant déplacement du départ compare chaque arête au réseau de la source. Le GPX téléchargé lors de la mise au point contient une trace fermée, un segment, 604 points et 604 altitudes. La fiche indique 630 m de D+ estimé.
+- Extrait de Genappe. Monument Prussien reprend 5,98 m réellement disponibles. La Mazerine, Messager de Bruxelles et Promenade 1815 restent ouverts de 1,98 m à 4,43 m avec mention de l’écart. Les tests de données reposent sur l’extrait du dépôt.
+- Chromium, cadre de 390 × 844. La Falise puis Les Marais de la Dyle depuis la carte donnent trois choix de 3,4, 4,9 et 7,7 km. La fiche courte laisse 451 px de hauteur de carte. L’affichage de la variante de 7,7 km indique les changements aux km 2,3 et 5,4. Contrôle du retour à la sélection, du filtrage sans résultat compatible, de la réinitialisation puis du recalcul. Vignettes mesurées à 27 px sur 44 px tactiles.
+- Réouverture locale sans paramètres après réglage à 9 km et sélection « Boucle avec aller-retour ». Les deux valeurs sont restaurées. Les liens directs précisent le lieu et l’activité.
+- Limites des vérifications. Aucune importation dans Komoot ni sortie sur le terrain. Le cadre Chromium ne reproduit pas Safari sur un téléphone physique.

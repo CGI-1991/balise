@@ -1,6 +1,7 @@
-import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.1.1';
-import {symbolDescription} from './symbols.js?v=2.1.1';
-import {sourceProfile,altitudeAt} from './elevation.js?v=2.1.1';
+import {identifyShape} from './shape.js?v=2.2.0';
+import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.2.0';
+import {symbolDescription} from './symbols.js?v=2.2.0';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.2.0';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
@@ -46,24 +47,39 @@ export function closestPoint(center,paths) {
 }
 export function markingText(tags={}) { return symbolDescription(tags); }
 export function makeRoute(summary,detail,center,kind='hiking') {
-  const tags=detail.tags||{}, geometryAudit=repairPaths(basesOf(detail.route).map(b=>b.geometry.coordinates.map(geographic))), paths=geometryAudit.paths;
-  if(paths.length===1){paths[0]=rotateLoop(paths[0],center);geometryAudit.length=pathLength(paths[0]);geometryAudit.closed=edgeDistance(paths[0][0],paths[0].at(-1))<.5;}
+  const tags=detail.tags||{},bases=basesOf(detail.route);
+  const walking=kind==='hiking'||kind==='snowshoe';
+  const restricted=(t,way=false)=>{
+    const flag=t[walking?'oneway:foot':'oneway:bicycle'];
+    // On ordinary streets a vehicle one-way sign alone does not restrict walkers.
+    const street=way&&walking&&['residential','service','living_street','unclassified','primary','secondary','tertiary'].includes(t.highway);
+    return ['yes','1','-1','true'].includes(flag??(street?null:t.oneway))||
+      ['clockwise','anticlockwise','counterclockwise','forward','backward'].includes(t.direction);
+  };
+  const directed=restricted(tags)||bases.some(b=>restricted(b.tags||{},true)||['forward','backward'].includes(b.role));
+  const declared=tags.roundtrip==='yes'||!!tags.from&&tags.from===tags.to;
+  const canRepeat=!directed&&tags['network:type']!=='node_network'&&tags.roundtrip!=='no';
+  const infer=!tags.from&&!tags.to&&!['INT','NAT'].includes(summary.group);
+  const circuit=canRepeat&&(declared||(infer?'infer':false));
+  const geometryAudit=repairPaths(bases.map(b=>b.geometry.coordinates.map(geographic)),{circuit}), paths=geometryAudit.paths;
+  const form=identifyShape(geometryAudit,tags);
+  // Keep the original edge vertices for composition, including the edge
+  // split by the projected starting point used for display and export.
+  const sourcePaths=paths.slice();
+  if(geometryAudit.closed){paths[0]=rotateLoop(paths[0],center);geometryAudit.length=pathLength(paths[0]);}
   const nearest=closestPoint(center,paths);
   const explicitNo=tags.signposted==='no'||tags.trailblazed==='no'||tags['osmc:symbol']==='none'||tags.state==='proposed'||tags.state==='abandoned'||tags.proposed==='yes';
   const marked=!explicitNo&&Boolean(tags['osmc:symbol']||tags.symbol||tags['symbol:fr']||tags.signposted==='yes'||tags.trailblazed==='yes'||tags['network:type']==='node_network'||kind==='snowshoe'&&tags.route==='piste'&&['hike','snowshoe'].includes(tags['piste:type']));
-  const bases=basesOf(detail.route);
   const originalLength=Number(detail.official_length||detail.route?.length)||null;
   const length=geometryAudit.length||originalLength;
-  const isContinuous=geometryAudit.continuous;
-  const first=paths[0]?.[0],last=paths.at(-1)?.at(-1);
-  let loop=geometryAudit.closed;
-  let inferredLoop=loop&&tags.roundtrip!=='yes';
-  if(!('roundtrip' in tags)&&isContinuous&&first&&last&&length>300&&haversine(first,last)<.5){loop=true;inferredLoop=true;}
+  const isContinuous=geometryAudit.continuous&&!geometryAudit.invalid;
+  const loop=['loop','mixed'].includes(form.shape);
+  const inferredLoop=loop&&tags.roundtrip!=='yes';
   const surfaceLength={};let classified=0;
   for(const b of bases){const s=b.tags?.surface;if(s){surfaceLength[s]=(surfaceLength[s]||0)+(b.length||0);classified+=b.length||0;}}
   const dominantSurface=Object.entries(surfaceLength).sort((a,b)=>b[1]-a[1])[0]?.[0];
   const terrainLabels={asphalt:'Asphalte',paved:'Revêtu',unpaved:'Non revêtu',gravel:'Gravier',fine_gravel:'Gravier fin',ground:'Terre',dirt:'Terre',grass:'Herbe',cobblestone:'Pavés',concrete:'Béton',compacted:'Stabilisé',sand:'Sable',wood:'Bois'};
-  return {...summary,...detail,key:`${kind}:${summary.id}`,kind,tags,paths,bases,nearest,length,originalLength,geometryAudit,loop,inferredLoop,isContinuous,marked,
+  return {...summary,...detail,key:`${kind}:${summary.id}`,kind,tags,paths,sourcePaths,form,directed,bases,nearest,length,originalLength,geometryAudit,loop,inferredLoop,isContinuous,marked,
     marking:kind==='snowshoe'&&!tags['osmc:symbol']&&!tags.symbol?`Circuit hivernal${tags.ref?' · repère '+tags.ref:''} · forme du balisage non renseignée`:markingText(tags),ascent:null,descent:null,profile:null,profileState:'idle',loadedAt:new Date().toISOString(),
     surface:classified/(length||Infinity)>.5?(terrainLabels[dominantSurface]||dominantSurface):null};
 }
@@ -73,6 +89,7 @@ export function filterRoutes(routes,filters) {
     if(!r.paths.length||r.nearest.distance>filters.radius*1000)return false;
     if(filters.marked&&!r.marked)return false;
     if(filters.loops&&!r.loop)return false;
+    if(filters.shape&&filters.shape!=='all'&&filters.shape!==r.form?.shape)return false;
     if(!filters.longroutes&&['INT','NAT'].includes(r.group))return false;
     if(filters.length!=='all'){const [lo,hi]=filters.length.split('-').map(Number);if(r.length===null||r.length<lo*1000||r.length>hi*1000)return false;}
     if(filters.ascent!=='all'){const [lo,hi]=filters.ascent.split('-').map(Number);if(r.ascent===null){if(!filters.includeUnknownAscent)return false;}else if(r.ascent<lo||r.ascent>hi)return false;}
@@ -83,7 +100,7 @@ export function escapeHTML(value) { return String(value??'').replace(/[&<>"']/g,
 export function safeURL(value) {try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)?u.href:null;}catch{return null;}}
 export function toGPX(route,{pathIndex=null}={}) {
   const e=escapeHTML,paths=route.paths||[];
-  if(pathIndex===null&&paths.length!==1)throw new Error('Ce parcours contient plusieurs morceaux discontinus. Exportez chaque morceau séparément.');
+  if(pathIndex===null&&(paths.length!==1||route.geometryAudit?.invalid))throw new Error('Le tracé reste discontinu : aucun raccord fiable ne peut être reconstitué avec les chemins disponibles.');
   const selected=pathIndex===null?[0]:[pathIndex];
   if(selected.some(i=>!paths[i]||paths[i].length<2))throw new Error('Tracé vide.');
   const name=(route.name||route.ref||'Parcours')+(pathIndex===null?'':` — morceau ${pathIndex+1}`);
@@ -91,5 +108,5 @@ export function toGPX(route,{pathIndex=null}={}) {
   const junctions=(route.junctions||[]).map(j=>`<wpt lat="${j.point[1].toFixed(7)}" lon="${j.point[0].toFixed(7)}"><name>${e(j.name)}</name><desc>${e(j.marking)} · km ${(j.distance/1000).toFixed(2)}</desc></wpt>`).join('');
   const sources=route.sourceRoutes||[{id:route.id,kind:route.kind}];
   const sourceLinks=sources.filter(x=>/^\d+$/.test(String(x.id))).map(x=>`<link href="https://www.openstreetmap.org/relation/${x.id}"/>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Balise" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${e(name)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>${sourceLinks}</metadata>${junctions}<trk><name>${e(name)}</name><desc>${e(route.marking)}. Données OpenStreetMap via Waymarked Trails. Balisage non vérifié sur le terrain.${route.profile?' Altitudes estimées : '+e(route.profile.source)+'.':''}</desc>${segments}</trk></gpx>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Balise" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${e(name)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>${sourceLinks}</metadata>${junctions}<trk><name>${e(name)}</name><desc>${e(route.marking)}. Données OpenStreetMap via Waymarked Trails. Balisage non vérifié sur le terrain.${route.geometryAudit?.corrected?' Tracé corrigé : '+Math.round(route.geometryAudit.retraced)+' mètres repris sur les chemins de la source.':''}${route.profile?' Altitudes estimées : '+e(route.profile.source)+'.':''}</desc>${segments}</trk></gpx>`;
 }
