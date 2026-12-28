@@ -75,3 +75,15 @@ Limite inchangée : aucun essai sur iPhone physique ou Safari natif. Ces contrô
 Limites : pas d’essai sur iPhone physique, Safari natif, GPS de terrain ou à l’intérieur de Komoot. Le fichier GPX et ses altitudes ont été contrôlés ; le comportement d’un recalcul dans Komoot dépend de cette application. Les pictogrammes spécialisés absents d’OSM ou non reproductibles conservent leur description/référence. Aucune vérification de balisage, enneigement, accès ou ouverture sur le terrain.
 
 - Contrôle final : une relation déclarée `roundtrip=yes` mais géométriquement ouverte n’est pas allongée par un retour automatique. L’écart est signalé, sa distance réelle conservée et elle ne passe pas le filtre des boucles fermées. Les compositions restent des cycles fermés.
+
+
+## Navigation smartphone — version 2.1
+
+- Contrôle dans Chromium via des cadres de 390 × 844, 320 × 568 et 844 × 390. Aucun débordement horizontal constaté pour la page et le panneau des filtres. Sur 390 × 844, la fiche courte laisse environ 509 px de carte (501 px pour une composition à plusieurs balises).
+- Carte, liste et composition accessibles par une barre inférieure fixe. Ouverture/réduction de fiche, glissement réel vers le haut, fermeture explicite et Retour de l’historique contrôlés. Une consultation de Le Bois de Bérines restitue la liste à son défilement (911 px observés).
+- Filtres 5–10 km + boucle appliqués : 21 résultats dans les données de contrôle. Fermeture par le Retour du navigateur testée ; clavier Tab et focus de fermeture disponibles. La disposition des filtres a été corrigée en une colonne sur téléphone.
+- Sélection de La Falise et Les Marais de la Dyle, choix d’un départ sur la carte, retour au composeur, calcul des trois variantes et ouverture du tracé coloré contrôlés dans l’interface mobile. Les filtres restent accessibles depuis le composeur.
+- Vérification sur ordinateur : liste, ouverture de fiche et commandes GPX/roadbook présentes. Aucun changement de source cartographique ou du moteur de GPX.
+- Tests : les 43 régressions existantes et cinq cas supplémentaires pour distinguer tap/glissement, ignorer une diagonale horizontale et restaurer des états d’historique valides.
+
+Limite : les cadres reproduisent les dimensions CSS, pas un appareil iOS physique. Le clavier virtuel, les barres natives de Safari et les performances d’un téléphone sur le terrain ne sont pas mesurés.

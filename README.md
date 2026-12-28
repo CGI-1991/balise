@@ -1,4 +1,4 @@
-# Balise — version 2
+# Balise — version 2.1
 
 Carte de découverte de parcours balisés, application statique en français, sans compte applicatif et sans API payante pour l’usage personnel non commercial.
 
@@ -14,6 +14,14 @@ Rechercher un lieu ou déplacer la carte puis choisir **Rechercher ici**. Les d�
 - Vélo et VTT conservent leurs sources dédiées. Une liaison points-nœuds reste identifiée comme telle.
 - Les filtres distance et D+ ont deux curseurs et des champs numériques. Le maximum est inclusif. Les extrémités « 200 + km » et « 6 000 + m » signifient l’absence de plafond pour l’exploration. Les D+ inconnus peuvent être conservés ou exclus explicitement.
 - Forme, continuité, réseau, revêtement dominant connu, difficulté renseignée, gestionnaire et recherche par nom/référence complètent les filtres. Une information manquante reste « non renseignée », sans déduction de facilité ou d’accessibilité.
+
+## Navigation sur smartphone
+
+Trois destinations restent accessibles au pouce en bas de l’écran : **Carte**, **Parcours** et **Ma boucle**. La carte et la liste gardent leur état, sans recharger les données à chaque bascule. La liste retrouve sa position après la consultation d’une fiche ou un changement d’onglet. Le lieu courant reste visible dans l’en-tête.
+
+La fiche s’ouvre en format court au-dessus de la barre de navigation : tracé complet, distance, D+, ajout à la sélection et GPX restent accessibles. Toucher **Détails et roadbook** ou glisser la poignée vers le haut ouvre les informations. Un glissement vers le bas réduit la fiche, puis la ferme. Les glissements latéraux et les petits mouvements sont ignorés. Le bouton **Retour** du navigateur ferme la fiche ou les filtres avant de quitter la vue. Le panneau des filtres possède sa fermeture, son compteur de résultats et une action de validation persistante ; le focus clavier y reste contenu.
+
+Le mode paysage partage la carte et la fiche sur deux colonnes. Les tailles tiennent compte des zones réservées du téléphone et des préférences de réduction des animations. La recherche d’un lieu masque temporairement les commandes secondaires lorsqu’elle a le focus pour laisser de la place au clavier. Ces dispositions ont été contrôlées dans Chromium ; un essai Safari/iPhone physique reste nécessaire.
 
 ## Composer une boucle
 
@@ -81,7 +89,8 @@ Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès
 | `dist/elevation.js` | Échantillonnage, profils, altitudes et cumuls |
 | `dist/symbols.js` | Lecture et représentation des symboles OSM |
 | `dist/panels.js` | Fiches, graphiques et roadbooks HTML |
-| `dist/v2.css` | Présentation des nouvelles commandes et des vues mobiles |
+| `dist/v2.css` | Présentation des commandes et pictogrammes |
+| `dist/navigation.js`, `dist/smartphone.css` | Vues mobiles, historique, gestes et disposition au pouce |
 | `tests/` | Régressions sur continuité, composition, relief et exports |
 
 Une modification intégrée à `main` déclenche le workflow `.github/workflows/pages.yml` : vérifications, tests, puis publication de `dist/` sur GitHub Pages. Les tâches sont bornées à cinq minutes et l’artefact de publication conservé un jour. Une publication en échec laisse la dernière version réussie en ligne. Cette copie GitHub est indépendante de l’ancien hébergement ChatGPT Sites.

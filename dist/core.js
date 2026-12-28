@@ -1,6 +1,6 @@
-import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.0.1';
-import {symbolDescription} from './symbols.js?v=2.0.1';
-import {sourceProfile,altitudeAt} from './elevation.js?v=2.0.1';
+import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.1.0';
+import {symbolDescription} from './symbols.js?v=2.1.0';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.1.0';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
