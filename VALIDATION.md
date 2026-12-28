@@ -64,7 +64,7 @@ Limite inchangée : aucun essai sur iPhone physique ou Safari natif. Ces contrô
 # Version 2 — 28 décembre 2026
 
 - Régression reproduite avant correction : des tronçons connectés présentés dans l’ordre A,C,B donnaient trois morceaux. Le nouveau moteur restitue un seul tracé sans arête ajoutée. Les vraies coupures restent séparées, y compris des coupures de 10 m. Un aller-retour déjà continu conserve ses deux passages.
-- Tests automatisés : projection, rayon, ordre des tronçons, embranchements, doublons, départ sur boucle, fermeture sur chemins existants, composition sans raccourci, absence de fausse intersection, bornes de calcul, couverture altimétrique, absence de montée entre morceaux indépendants, interpolation des altitudes, GPX séparés et symboles composites.
+- 43 tests automatisés réussis : projection, rayon, ordre des tronçons, embranchements, doublons, départ sur boucle, fermeture sur chemins existants, composition sans raccourci, absence de fausse intersection, bornes de calcul, couverture altimétrique, absence de montée entre morceaux indépendants, interpolation des altitudes, GPX séparés et symboles composites.
 - Contrôle dans Chromium sur la prévisualisation : carte, pictogrammes agrandis, filtre 5–10 km avec boucles, ouverture/fermeture de fiche, calcul et choix de variantes, modèle de terrain de secours et sauvegarde locale de boucle.
 - Composition réelle La Falise + Les Marais de la Dyle : trois variantes affichées d’environ 3,4 / 4,9 / 7,7 km, avec D+ estimés de 50 / 80 / 120 m lors du contrôle. Ces valeurs sont des observations datées des sources, pas des valeurs codées dans l’app.
 - GPX de la variante d’environ 7,7 km réellement téléchargé depuis le navigateur, puis lu comme XML : un segment, 244 points, 244 altitudes et trois repères de jonction. Roadbook HTML également téléchargé.
@@ -73,3 +73,5 @@ Limite inchangée : aucun essai sur iPhone physique ou Safari natif. Ces contrô
 - Le bouton de localisation affiche une position à la demande et une précision ; aucun suivi permanent n’est lancé.
 
 Limites : pas d’essai sur iPhone physique, Safari natif, GPS de terrain ou à l’intérieur de Komoot. Le fichier GPX et ses altitudes ont été contrôlés ; le comportement d’un recalcul dans Komoot dépend de cette application. Les pictogrammes spécialisés absents d’OSM ou non reproductibles conservent leur description/référence. Aucune vérification de balisage, enneigement, accès ou ouverture sur le terrain.
+
+- Contrôle final : une relation déclarée `roundtrip=yes` mais géométriquement ouverte n’est pas allongée par un retour automatique. L’écart est signalé, sa distance réelle conservée et elle ne passe pas le filtre des boucles fermées. Les compositions restent des cycles fermés.

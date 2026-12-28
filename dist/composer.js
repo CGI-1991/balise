@@ -1,4 +1,4 @@
-import {networkOf,compactNetwork,shortestPath,distance,pathLength} from './geometry.js?v=2.0.0';
+import {networkOf,compactNetwork,shortestPath,distance,pathLength} from './geometry.js?v=2.0.1';
 export const PIECE_COLOURS=['#146cb2','#d36a17','#8a43a2'];
 const reversePart=p=>({...p,a:p.b,b:p.a});
 function oriented(edge,from){return edge.a===from?edge.parts:edge.parts.toReversed().map(reversePart);}

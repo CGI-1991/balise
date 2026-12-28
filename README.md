@@ -29,7 +29,7 @@ Les jonctions reposent sur les coordonnées des données cartographiques ; elles
 
 ## GPX et continuité
 
-Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Il ne relie pas deux extrémités par une ligne droite pour masquer une coupure. Une boucle déclarée peut être refermée uniquement en reprenant des chemins présents dans les données ; cette reprise est signalée.
+Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Il ne relie pas deux extrémités par une ligne droite pour masquer une coupure. Une boucle annoncée dans OSM dont la géométrie reste ouverte est signalée ; aucun retour supplémentaire n’est imposé. Les variantes proposées par le composeur sont toujours des boucles fermées.
 
 Lorsqu’un parcours reste constitué de plusieurs morceaux, l’export global est refusé et chaque morceau peut être téléchargé séparément. Cela évite de transmettre à une application qui concatène les segments un GPX donnant des diagonales entre des composants indépendants.
 

@@ -1,6 +1,6 @@
-import {repairPaths,pathLength,rotateLoop,closeAlongSource,distance as edgeDistance} from './geometry.js?v=2.0.0';
-import {symbolDescription} from './symbols.js?v=2.0.0';
-import {sourceProfile,altitudeAt} from './elevation.js?v=2.0.0';
+import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.0.1';
+import {symbolDescription} from './symbols.js?v=2.0.1';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.0.1';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
@@ -47,7 +47,7 @@ export function closestPoint(center,paths) {
 export function markingText(tags={}) { return symbolDescription(tags); }
 export function makeRoute(summary,detail,center,kind='hiking') {
   const tags=detail.tags||{}, geometryAudit=repairPaths(basesOf(detail.route).map(b=>b.geometry.coordinates.map(geographic))), paths=geometryAudit.paths;
-  if(paths.length===1){if(tags.roundtrip==='yes'&&tags.oneway!=='yes'&&tags['oneway:foot']!=='yes'){const closed=closeAlongSource(paths[0]);paths[0]=closed.path;geometryAudit.retraced=closed.retraced;}paths[0]=rotateLoop(paths[0],center);geometryAudit.length=pathLength(paths[0]);geometryAudit.closed=edgeDistance(paths[0][0],paths[0].at(-1))<.5;}
+  if(paths.length===1){paths[0]=rotateLoop(paths[0],center);geometryAudit.length=pathLength(paths[0]);geometryAudit.closed=edgeDistance(paths[0][0],paths[0].at(-1))<.5;}
   const nearest=closestPoint(center,paths);
   const explicitNo=tags.signposted==='no'||tags.trailblazed==='no'||tags['osmc:symbol']==='none'||tags.state==='proposed'||tags.state==='abandoned'||tags.proposed==='yes';
   const marked=!explicitNo&&Boolean(tags['osmc:symbol']||tags.symbol||tags['symbol:fr']||tags.signposted==='yes'||tags.trailblazed==='yes'||tags['network:type']==='node_network'||kind==='snowshoe'&&tags.route==='piste'&&['hike','snowshoe'].includes(tags['piste:type']));
@@ -56,8 +56,8 @@ export function makeRoute(summary,detail,center,kind='hiking') {
   const length=geometryAudit.length||originalLength;
   const isContinuous=geometryAudit.continuous;
   const first=paths[0]?.[0],last=paths.at(-1)?.at(-1);
-  let loop=tags.roundtrip==='yes';
-  let inferredLoop=false;
+  let loop=geometryAudit.closed;
+  let inferredLoop=loop&&tags.roundtrip!=='yes';
   if(!('roundtrip' in tags)&&isContinuous&&first&&last&&length>300&&haversine(first,last)<.5){loop=true;inferredLoop=true;}
   const surfaceLength={};let classified=0;
   for(const b of bases){const s=b.tags?.surface;if(s){surfaceLength[s]=(surfaceLength[s]||0)+(b.length||0);classified+=b.length||0;}}

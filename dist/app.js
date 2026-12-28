@@ -1,9 +1,9 @@
-import {composeLoops,PIECE_COLOURS} from './composer.js?v=2.0.0';
-import {distance as geoDistance,pathLength} from './geometry.js?v=2.0.0';
-import {samplePaths,makeProfile} from './elevation.js?v=2.0.0';
-import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.0.0';
-import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.0.0';
-import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.0.0';
+import {composeLoops,PIECE_COLOURS} from './composer.js?v=2.0.1';
+import {distance as geoDistance,pathLength} from './geometry.js?v=2.0.1';
+import {samplePaths,makeProfile} from './elevation.js?v=2.0.1';
+import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.0.1';
+import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.0.1';
+import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.0.1';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const number=(n,d=0)=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:d}).format(n);
@@ -48,7 +48,7 @@ function filtered(){const f=filters(),query=$('#route-query').value.toLocaleLowe
 }
 function isWinterRoute(r){return (r.tags['piste:type']||'').split(';').some(x=>['hike','snowshoe'].includes(x.trim()));}
 function duration(route){if(!route.length)return '—';const speeds={hiking:4500,running:8000,cycling:16000,mtb:11000};const h=route.length/speeds[state.activity]+(route.ascent||0)/(state.activity==='hiking'?600:900);const mins=Math.round(h*60/5)*5;return mins<60?`${mins} min`:`${Math.floor(mins/60)} h${mins%60?' '+String(mins%60).padStart(2,'0'):''}`;}
-function typeLabel(r){if(r.tags['network:type']==='node_network')return 'Liaison points-nœuds';return r.loop?(r.inferredLoop?'Boucle estimée':'Boucle'):r.tags.roundtrip==='no'?'Linéaire':'Forme non précisée';}
+function typeLabel(r){if(r.tags.roundtrip==='yes'&&!r.geometryAudit?.closed)return 'Boucle annoncée · tracé non fermé';if(r.tags['network:type']==='node_network')return 'Liaison points-nœuds';return r.loop?(r.inferredLoop?'Boucle estimée':'Boucle'):r.tags.roundtrip==='no'?'Linéaire':'Forme non précisée';}
 function symbol(r){return symbolHTML(r);}
 function ascentText(r){return r.ascent===null?'—':`≈ ${number(r.ascent)}`;}
 function profileSVG(r,small=false){return chartHTML(r,small);}
