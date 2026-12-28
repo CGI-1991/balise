@@ -1,10 +1,10 @@
-import {createMobileNavigation} from './navigation.js?v=2.1.0';
-import {composeLoops,PIECE_COLOURS} from './composer.js?v=2.1.0';
-import {distance as geoDistance,pathLength} from './geometry.js?v=2.1.0';
-import {samplePaths,makeProfile} from './elevation.js?v=2.1.0';
-import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.1.0';
-import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.1.0';
-import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.1.0';
+import {createMobileNavigation} from './navigation.js?v=2.1.1';
+import {composeLoops,PIECE_COLOURS} from './composer.js?v=2.1.1';
+import {distance as geoDistance,pathLength} from './geometry.js?v=2.1.1';
+import {samplePaths,makeProfile} from './elevation.js?v=2.1.1';
+import {symbolHTML,chartHTML,panelHTML,sheetHTML} from './panels.js?v=2.1.1';
+import {API,flavour,searchBBox,makeRoute,closestPoint,buildProfile,filterRoutes,escapeHTML as e,safeURL,toGPX} from './core.js?v=2.1.1';
+import {openCacheDatabase,readCacheRecord,routeFitPadding} from './compat.js?v=2.1.1';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const number=(n,d=0)=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:d}).format(n);
@@ -84,7 +84,11 @@ function syncTouchMode(){
 }
 if(compactViewport.addEventListener)compactViewport.addEventListener('change',syncTouchMode);else compactViewport.addListener(syncTouchMode);
 syncTouchMode();
-function setZone(){circle.setLatLng([state.center[1],state.center[0]]).setRadius(state.radius*1000);centerMarker.setLatLng([state.center[1],state.center[0]]);map.fitBounds(circle.getBounds(),{padding:[35,35],maxZoom:13});}
+function syncRadiusControl(value=state.radius){
+  const radius=Math.max(1,Math.min(50,Math.round(Number(value)||10))),input=$('#radius');
+  input.value=radius;input.setAttribute('aria-valuetext',`${radius} kilomètres`);input.style.setProperty('--radius-progress',(radius-1)/49*100+'%');$('#radius-readout').value=`${radius} km`;return radius;
+}
+function setZone(){syncRadiusControl();circle.setLatLng([state.center[1],state.center[0]]).setRadius(state.radius*1000);centerMarker.setLatLng([state.center[1],state.center[0]]);map.fitBounds(circle.getBounds(),{padding:[35,35],maxZoom:13});}
 function updateHash(){const p=new URLSearchParams({lat:state.center[1].toFixed(5),lon:state.center[0].toFixed(5),r:state.radius,sport:state.activity,place:state.label});if(state.selected)p.set('id',state.selected);history.replaceState(history.state,'','#'+p);}
 const symbolLayers=L.layerGroup().addTo(map),junctionLayers=L.layerGroup().addTo(map);
 function routeByID(id){return state.routes.find(r=>String(r.id)===String(id))||variants.find(r=>String(r.id)===String(id));}
@@ -265,7 +269,13 @@ function resetFilters(){for(const [name,max] of [['distance',200],['climb',6000]
 $('#reset-filters').addEventListener('click',()=>{const reload=$('#longroutes').checked;resetFilters();reload?discover():render();});
 for(const id of ['length','ascent','loops','marked','sort'])$('#'+id).addEventListener('change',()=>{render();if(id==='ascent'||id==='sort'&&$('#sort').value==='up')enrichProfiles();});
 $('#longroutes').addEventListener('change',()=>discover());
-$('#radius').addEventListener('change',()=>{state.radius=Number($('#radius').value);closeDetail();setZone();discover();});
+$('#radius').addEventListener('input',()=>{circle.setRadius(syncRadiusControl($('#radius').value)*1000);});
+$('#radius').addEventListener('change',()=>{
+  const radius=syncRadiusControl($('#radius').value);if(radius===state.radius)return;
+  state.radius=radius;closeDetail();setZone();discover();
+});
+$('#radius').addEventListener('pointercancel',()=>{syncRadiusControl();circle.setRadius(state.radius*1000);});
+$('#radius').addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();syncRadiusControl();circle.setRadius(state.radius*1000);}});
 $$('[data-activity]').forEach(button=>button.addEventListener('click',()=>{const next=button.dataset.activity;if(next===state.activity)return;const old=flavour(state.activity);state.activity=next;$$('[data-activity]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',b===button);});$('#running-note').hidden=next!=='snowshoe';$('#running-note').textContent='Parcours hivernaux renseignés dans OSM. Enneigement et ouverture à vérifier localement.';closeDetail();if(old===flavour(next)){updateHash();render();}else discover();}));
 $('#load-more').addEventListener('click',()=>loadBatch());
 $('#locate').addEventListener('click',()=>{if(!navigator.geolocation){showToast('La localisation est indisponible. Cliquez sur la carte.');return;}$('#locate').disabled=true;navigator.geolocation.getCurrentPosition(p=>{$('#locate').disabled=false;choosePlace([p.coords.longitude,p.coords.latitude],'votre position');},()=>{$('#locate').disabled=false;showToast('Localisation inaccessible. Choisissez un point sur la carte.');},{timeout:12000,maximumAge:60000,enableHighAccuracy:false});});
@@ -284,7 +294,7 @@ $('#mobile-results').addEventListener('click',()=>{if(state.selected)closeDetail
 $('#back-to-map').addEventListener('click',()=>{$('.map-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});syncMapSize();});
 
 async function init(){
-  try{const p=new URLSearchParams(location.hash.slice(1)),lat=Number(p.get('lat')),lon=Number(p.get('lon'));if(p.has('lat')&&p.has('lon')&&Math.abs(lat)<85&&Math.abs(lon)<=180){state.center=[lon,lat];state.label=p.get('place')||'le point choisi';}if([5,10,15,25,50].includes(Number(p.get('r'))))state.radius=Number(p.get('r'));if(['hiking','running','cycling','mtb','snowshoe'].includes(p.get('sport')))state.activity=p.get('sport')==='running'?'hiking':p.get('sport');if(/^\d+$/.test(p.get('id')||''))state.selected=p.get('id');}catch{}
+  try{const p=new URLSearchParams(location.hash.slice(1)),lat=Number(p.get('lat')),lon=Number(p.get('lon'));if(p.has('lat')&&p.has('lon')&&Math.abs(lat)<85&&Math.abs(lon)<=180){state.center=[lon,lat];state.label=p.get('place')||'le point choisi';}if(p.has('r')&&Number.isInteger(Number(p.get('r')))&&Number(p.get('r'))>=1&&Number(p.get('r'))<=50)state.radius=Number(p.get('r'));if(['hiking','running','cycling','mtb','snowshoe'].includes(p.get('sport')))state.activity=p.get('sport')==='running'?'hiking':p.get('sport');if(/^\d+$/.test(p.get('id')||''))state.selected=p.get('id');}catch{}
   $('#radius').value=state.radius;$$('[data-activity]').forEach(b=>{const active=b.dataset.activity===state.activity;b.classList.toggle('active',active);b.setAttribute('aria-pressed',active);});$('#running-note').hidden=state.activity!=='snowshoe';$('#running-note').textContent='Parcours hivernaux renseignés dans OSM. Enneigement et ouverture à vérifier localement.';
   setZone();
   try{seed=await json('./data/genappe.json',{timeout:6000});if(Date.now()-new Date(seed.retrievedAt).getTime()<7*864e5)for(const x of seed.routes)memory.set(`detail:hiking:${x.summary.id}`,x.detail);}catch{}

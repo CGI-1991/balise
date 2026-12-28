@@ -87,3 +87,10 @@ Limites : pas d’essai sur iPhone physique, Safari natif, GPS de terrain ou à 
 - Tests : les 43 régressions existantes et cinq cas supplémentaires pour distinguer tap/glissement, ignorer une diagonale horizontale et restaurer des états d’historique valides.
 
 Limite : les cadres reproduisent les dimensions CSS, pas un appareil iOS physique. Le clavier virtuel, les barres natives de Safari et les performances d’un téléphone sur le terrain ne sont pas mesurés.
+
+
+## Rayon réglable — version 2.1.1
+
+- Le rayon est un curseur natif de 1 à 50 km, pas de 1 km. L’événement `input` actualise uniquement la valeur et le cercle ; `change` déclenche une recherche si le rayon a réellement changé. L’annulation du pointeur restitue le rayon actif.
+- Contrôle dans Chromium sur cadre 320 × 568 : zone tactile du curseur haute de 44 px, largeur de page 320 px sans débordement. Ouverture d’un lien à 17 km correctement restaurée, glissement réel à 37 km puis flèche clavier à 36 km, valeur et paramètre `r` synchronisés. Affichage également contrôlé sur ordinateur.
+- Les 48 tests existants passent. Aucun essai supplémentaire sur iPhone physique.

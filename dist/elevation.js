@@ -1,4 +1,4 @@
-import {distance,pathLength} from './geometry.js?v=2.1.0';
+import {distance,pathLength} from './geometry.js?v=2.1.1';
 const usable=n=>Number.isFinite(n)&&n>-500&&n<9000;
 export function samplePaths(paths,spacing=90,maximum=1600){
   const total=paths.reduce((s,p)=>s+pathLength(p),0),step=Math.max(spacing,total/maximum),sections=[];

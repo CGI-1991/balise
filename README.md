@@ -7,6 +7,8 @@ Carte de découverte de parcours balisés, application statique en français, sa
 
 ## Explorer
 
+Le **rayon de recherche** se règle de **1 à 50 km, par pas de 1 km**, avec un curseur. La valeur et le cercle changent pendant le glissement ; la recherche des parcours se déclenche au relâchement. Le rayon exact est conservé dans le lien de la page.
+
 Rechercher un lieu ou déplacer la carte puis choisir **Rechercher ici**. Les déplacements et touchers sur une zone vide ne relancent plus la recherche. Un toucher sur un tronçon partagé ouvre le choix des parcours proches ; les vignettes de balisage s’espacent selon le zoom. Sélectionner une fiche pour consulter le tracé et le relief. Sur téléphone, la carte reste visible au-dessus de la fiche courte ou détaillée ; fermer la fiche restitue la liste et sa position.
 
 - **Rando / trail** utilise les parcours pédestres d’OpenStreetMap : cela ne certifie pas leur praticabilité en trail.

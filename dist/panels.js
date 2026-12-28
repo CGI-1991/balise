@@ -1,5 +1,5 @@
-import {API} from './core.js?v=2.1.0';
-import {escape as e,symbolSVG} from './symbols.js?v=2.1.0';
+import {API} from './core.js?v=2.1.1';
+import {escape as e,symbolSVG} from './symbols.js?v=2.1.1';
 export const num=(n,d=0)=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:d}).format(n);
 export const kms=n=>Number.isFinite(n)?num(n/1000,1):'—';
 export function symbolHTML(r){
