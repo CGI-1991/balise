@@ -4,7 +4,8 @@ import {editTrip,locate,progress,watchTrip} from '../dist/outing.js';
 import {makeProfile} from '../dist/elevation.js';
 import {pathLength,distance} from '../dist/geometry.js';
 import {toGPX} from '../dist/core.js';
-import {panelHTML} from '../dist/panels.js';
+import {followSections,followMark} from '../dist/follow.js';
+import {panelHTML,symbolHTML} from '../dist/panels.js';
 import {favorites,writeFavorite} from '../dist/favorites.js';
 
 const A=[4,50],B=[4.01,50],C=[4.01,50.01],D=[4,50.01],M=[4.005,50];
@@ -103,4 +104,37 @@ test('le favori conserve son sens et son départ sans historique GPS ni données
 test('le déplacement du départ conserve les cumuls de relief de la même boucle',()=>{
   const original=trip(),moved=editTrip(original,{start:M},A);
   assert.equal(moved.ascent,original.ascent);assert.equal(moved.descent,original.descent);
+});
+
+test('suivi simple, même pictogramme que la fiche dès le départ et sans GPS',()=>{
+  const r=trip();r.tags={'osmc:symbol':'green:white:green_diamond'};
+  const sections=followSections(r);
+  for(const at of [null,0,500,r.length]){
+    const {piece,caption}=followMark(sections,at);
+    assert.equal(caption,'');assert.equal(piece,r);
+    assert.match(symbolHTML(piece),/<svg/);assert.ok(panelHTML(r).includes(symbolHTML(piece)));
+  }
+});
+test('suivi combiné, balise actuelle distincte de la prochaine, dernière balise en cas de doute',()=>{
+  const r=combined(),parts=followSections(r),[p,q]=parts;
+  const start=followMark(parts,null);
+  assert.equal(start.caption,'Départ');assert.equal(start.piece,p);
+  assert.equal(followMark(parts,progress(r,{point:M,accuracy:6}).at).piece,p);
+  assert.equal(followMark(parts,q.start-.1).piece,p);
+  assert.equal(followMark(parts,q.start).piece,q);
+  assert.equal(followMark(parts,r.length).piece,q);
+  const lost=followMark(parts,progress(r,{point:M,accuracy:90}).at,q);
+  assert.equal(lost.piece,q);assert.equal(lost.caption,'Dernière');
+  assert.equal(followMark(parts,10,q).piece,p);
+  const reversed=followSections(editTrip(r,{reverse:true},A));
+  assert.equal(followMark(reversed,10).piece.key,'B');
+});
+test('liaisons en aller-retour et en composition, pictogramme de liaison distinct',()=>{
+  const r=trip([A,B,C,D,C,B,A]);r.links=[{path:[C,B]}];
+  const parts=followSections(r);
+  assert.deepEqual(parts.map(p=>p.link),[false,true,false,true,false]);
+  assert.equal(followMark(parts,parts[3].start+5).caption,'Liaison');
+  const combo=combined();combo.pieces[1].link=true;
+  const current=followMark(followSections(combo),combo.length-40);
+  assert.equal(current.caption,'Liaison');assert.match(symbolHTML(current.piece),/Liaison cartographiée/);
 });

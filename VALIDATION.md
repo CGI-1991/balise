@@ -118,3 +118,8 @@ Limite : les cadres reproduisent les dimensions CSS, pas un appareil iOS physiqu
 - Sur les données de Genappe du dépôt, VLV6 et Autour de l’Abbaye donnent une boucle de 9 225 m avec 3 252 m d’accès emprunté dans chaque sens. À Bousval, La Falise, Les Marais de la Dyle, Arichot, Le Point du Jour et Le Tour de Bousval donnent trois circuits de 9,4, 15,1 et 24,2 km. Chaque circuit utilise les cinq tracés et produit un seul segment GPX.
 - Les essais synthétiques distinguent les carrefours des croisements sans sommet commun. Une coupure de 36 m reste bloquée sans raccord utilisable. Quand le chemin de liaison est disponible, son point intermédiaire est conservé.
 - Ces essais ne couvrent ni un téléphone physique, ni un import dans Komoot, ni le balisage sur le terrain.
+
+## Version 2.4.1 — 29 décembre 2026
+
+- 94 tests automatisés réussis. Les essais de suivi couvrent le pictogramme d’un parcours simple, les changements de section, le sens inversé, les liaisons et la position incertaine.
+- Dans Chromium, simulation GPS du passage du losange vert à l’anneau bleu et d’une précision dégradée. Sur des largeurs de 320, 375 et 390 px, les pictogrammes SVG mesurent 50 px dans un cadre de 56 px et le bandeau ne déborde pas. Essais sans téléphone physique.

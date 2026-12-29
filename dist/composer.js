@@ -13,7 +13,7 @@ function routePieces(parts,routes){
     const owner=p.owners.includes(previous)?previous:p.owners.includes(future[index])?future[index]:p.owners[0];
     const r=routes.find(x=>x.key===owner),last=pieces.at(-1);
     if(last?.key===owner){last.points.push(p.b);last.length+=p.length;last.end=total+p.length;}
-    else pieces.push({key:owner,name:r.name||r.ref||'Parcours',marking:r.marking,tags:r.tags,symbol_id:r.symbol_id,kind:r.kind,color:r.link?LINK_COLOR:PIECE_COLOURS[routes.indexOf(r)],link:!!r.link,points:[p.a,p.b],start:total,end:total+p.length,length:p.length});
+    else pieces.push({key:owner,name:r.name||r.ref||'Parcours',ref:r.ref||r.tags?.ref,marking:r.marking,tags:r.tags,symbol_id:r.symbol_id,kind:r.kind,color:r.link?LINK_COLOR:PIECE_COLOURS[routes.indexOf(r)],link:!!r.link,points:[p.a,p.b],start:total,end:total+p.length,length:p.length});
     total+=p.length;previous=owner;
   });return pieces;
 }
