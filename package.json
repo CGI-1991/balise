@@ -1,11 +1,11 @@
 {
   "name": "balise",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check dist/outing.js && node --check dist/follow.js && node --check dist/favorites.js && node --check dist/preferences.js && node --check dist/shape.js && node --check dist/navigation.js && node --check dist/core.js && node --check dist/app.js && node --check dist/geometry.js && node --check dist/composer.js && node --check dist/elevation.js && node --check dist/symbols.js && node --check dist/panels.js && node --test tests/*.test.mjs",
+    "check": "node --check dist/links.js && node --check dist/linear.js && node --check dist/outing.js && node --check dist/follow.js && node --check dist/favorites.js && node --check dist/preferences.js && node --check dist/shape.js && node --check dist/navigation.js && node --check dist/core.js && node --check dist/app.js && node --check dist/geometry.js && node --check dist/composer.js && node --check dist/elevation.js && node --check dist/symbols.js && node --check dist/panels.js && node --test tests/*.test.mjs",
     "dev": "node scripts/serve.mjs"
   }
 }

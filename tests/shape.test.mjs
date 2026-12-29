@@ -77,9 +77,10 @@ test('carte et calcul utilisent les mêmes tronçons même après déplacement d
   }
   assert.equal(composeLoops([a,b,c],seed.center).variants.length,0);
 });
-test('un simple croisement sans tronçon commun ne propose pas de combinaison',()=>{
+test('une jonction en T réelle accepte une ligne, un croisement visuel seul est exclu',()=>{
   const a={key:'a',paths:[[A,B,C]]},b={key:'b',paths:[[D,B]]};
-  assert.deepEqual(joiningRoutes([a],[b]),[]);
+  assert.deepEqual(joiningRoutes([a],[b]),[b]);
+  assert.deepEqual(joiningRoutes([a],[{...b,paths:[[p(.5,-1),p(.5,1)]]}]),[]);
   assert.deepEqual(joiningRoutes([a],[{...b,paths:[[C,B]]}]).map(r=>r.key),['b']);
 });
 test('fiche avec combinaison, suivi, export GPX et fiche hors ligne repliée',()=>{

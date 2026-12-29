@@ -1,5 +1,5 @@
-import {distance,pathLength} from './geometry.js?v=2.3.0';
-import {altitudeAt,makeProfile} from './elevation.js?v=2.3.0';
+import {distance,pathLength} from './geometry.js?v=2.4.0';
+import {altitudeAt,makeProfile} from './elevation.js?v=2.4.0';
 
 // Projection on one real edge. Keep its index to distinguish different
 // passages through a junction and to split the correct coloured section.

@@ -42,3 +42,8 @@ body.guiding .leaflet-control-zoom{margin-top:calc(12px + env(safe-area-inset-to
 }
 @media(max-width:360px){.topbar .mobile-only{font-size:12px;gap:3px;padding-inline:7px}.topbar .about-open{min-width:30px;padding:3px}.detail .detail-actions button{font-size:13px!important}}
 @media print{.heart,.trip-edits,#follow-bar,#start-bar{display:none!important}}
+.line-end{background:#9c4525}
+.line-modes button{padding:5px 3px;font-size:13px}
+.line-modes button:last-child{flex-grow:1.35}
+.detail-heading .combined-symbol:has(> :nth-child(4)),#favorite-list .combined-symbol:has(> :nth-child(4)){width:96px;max-width:96px;gap:3px}
+.detail-heading .combined-symbol:has(> :nth-child(4)) .route-symbol,#favorite-list .combined-symbol:has(> :nth-child(4)) .route-symbol{width:30px!important;height:30px!important}

@@ -1,7 +1,8 @@
-import {identifyShape} from './shape.js?v=2.3.0';
-import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.3.0';
-import {symbolDescription} from './symbols.js?v=2.3.0';
-import {sourceProfile,altitudeAt} from './elevation.js?v=2.3.0';
+import {linearSpine,linearEligible,modeOf,modes} from './linear.js?v=2.4.0';
+import {identifyShape} from './shape.js?v=2.4.0';
+import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.4.0';
+import {symbolDescription} from './symbols.js?v=2.4.0';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.4.0';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
@@ -52,7 +53,7 @@ export function makeRoute(summary,detail,center,kind='hiking') {
   const restricted=(t,way=false)=>{
     const flag=t[walking?'oneway:foot':'oneway:bicycle'];
     // On ordinary streets a vehicle one-way sign alone does not restrict walkers.
-    const street=way&&walking&&['residential','service','living_street','unclassified','primary','secondary','tertiary'].includes(t.highway);
+    const street=way&&walking&&['residential','service','living_street','unclassified','primary','secondary','tertiary','primary_link','secondary_link','tertiary_link'].includes(t.highway);
     return ['yes','1','-1','true','reversible','alternating'].includes(flag??(street?null:t.oneway))||
       (!walking&&t.junction==='roundabout'&&(flag??t.oneway)!=='no')||
       ['clockwise','anticlockwise','counterclockwise','forward','backward'].includes(t.direction);
@@ -62,11 +63,13 @@ export function makeRoute(summary,detail,center,kind='hiking') {
   const canRepeat=!directed&&tags['network:type']!=='node_network'&&tags.roundtrip!=='no';
   const infer=!tags.from&&!tags.to&&!['INT','NAT'].includes(summary.group);
   const circuit=canRepeat&&(declared||(infer?'infer':false));
-  const geometryAudit=repairPaths(bases.map(b=>b.geometry.coordinates.map(geographic)),{circuit}), paths=geometryAudit.paths;
+  const inputs=bases.map(b=>b.geometry.coordinates.map(geographic));
+  const raw=repairPaths(inputs,{circuit});
+  const geometryAudit=!declared&&!directed?linearSpine(raw,inputs):raw,paths=geometryAudit.paths;
   const form=identifyShape(geometryAudit,tags);
   // Keep the original edge vertices for composition, including the edge
   // split by the projected starting point used for display and export.
-  const sourcePaths=paths.slice();
+  const sourcePaths=geometryAudit.omitted?inputs:paths.slice();
   if(geometryAudit.closed){paths[0]=rotateLoop(paths[0],center);geometryAudit.length=pathLength(paths[0]);}
   const nearest=closestPoint(center,paths);
   const explicitNo=tags.signposted==='no'||tags.trailblazed==='no'||tags['osmc:symbol']==='none'||tags.state==='proposed'||tags.state==='abandoned'||tags.proposed==='yes';
@@ -104,10 +107,14 @@ export function toGPX(route,{pathIndex=null}={}) {
   if(pathIndex===null&&(paths.length!==1||route.geometryAudit?.invalid))throw new Error('Le tracé reste discontinu : aucun raccord fiable ne peut être reconstitué avec les chemins disponibles.');
   const selected=pathIndex===null?[0]:[pathIndex];
   if(selected.some(i=>!paths[i]||paths[i].length<2))throw new Error('Tracé vide.');
-  const name=(route.name||route.ref||'Parcours')+(pathIndex===null?'':` — morceau ${pathIndex+1}`);
+  const direction=linearEligible(route)?' — '+modes[modeOf(route)]:'';
+  const name=(route.name||route.ref||'Parcours')+direction+(pathIndex===null?'':` — morceau ${pathIndex+1}`);
   const segments=selected.map(index=>{let along=0;return '<trkseg>'+paths[index].map((c,i)=>{if(i)along+=edgeDistance(paths[index][i-1],c);const altitude=altitudeAt(route.profile,index,along);return `<trkpt lat="${c[1].toFixed(7)}" lon="${c[0].toFixed(7)}">${Number.isFinite(altitude)?`<ele>${altitude.toFixed(1)}</ele>`:''}</trkpt>`;}).join('')+'</trkseg>';}).join('');
   const junctions=(route.junctions||[]).map(j=>`<wpt lat="${j.point[1].toFixed(7)}" lon="${j.point[0].toFixed(7)}"><name>${e(j.name)}</name><desc>${e(j.marking)} · km ${(j.distance/1000).toFixed(2)}</desc></wpt>`).join('');
+  const linkLength=route.linkLength||route.geometryAudit?.linkLength||0;
+  const note=(route.geometryAudit?.omitted?' Axe principal retenu, '+Math.round(route.geometryAudit.omitted)+' m de branches alternatives écartées.':'')+
+    (linkLength?' Liaison cartographiée incluse ('+Math.round(linkLength*(route.linearMode==='both'?2:1))+' m).':'');
   const sources=route.sourceRoutes||[{id:route.id,kind:route.kind}];
   const sourceLinks=sources.filter(x=>/^\d+$/.test(String(x.id))).map(x=>`<link href="https://www.openstreetmap.org/relation/${x.id}"/>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Balise" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${e(name)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>${sourceLinks}</metadata>${junctions}<trk><name>${e(name)}</name><desc>${e(route.marking)}. Données OpenStreetMap via Waymarked Trails. Balisage non vérifié sur le terrain.${route.geometryAudit?.corrected?' Tracé corrigé : '+Math.round(route.geometryAudit.retraced)+' mètres repris sur les chemins de la source.':''}${route.profile?' Altitudes estimées : '+e(route.profile.source)+'.':''}</desc>${segments}</trk></gpx>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Balise" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${e(name)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>${sourceLinks}</metadata>${junctions}<trk><name>${e(name)}</name><desc>${e(route.marking)}. Données OpenStreetMap via Waymarked Trails. Balisage non vérifié sur le terrain.${note}${route.geometryAudit?.corrected?' Tracé corrigé : '+Math.round(route.geometryAudit.retraced)+' mètres repris sur les chemins de la source.':''}${route.profile?' Altitudes estimées : '+e(route.profile.source)+'.':''}</desc>${segments}</trk></gpx>`;
 }

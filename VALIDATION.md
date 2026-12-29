@@ -110,3 +110,11 @@ Limite : les cadres reproduisent les dimensions CSS, pas un appareil iOS physiqu
 - Chromium, cadre 390 × 844. Les Balcons de La Bresse, VTT 01. Départ déplacé depuis la fiche et par clic droit. L’inversion puis la modification du départ sont retrouvées après réouverture du favori. Le fichier téléchargé depuis la fiche restaurée a été analysé en XML. Une trace, un segment, 605 points avec 605 altitudes. Le premier et le dernier point sont identiques au nouveau départ. Un point a été inséré sur le segment retenu. Retrait du favori contrôlé.
 - Deux positions GPS **simulées** sur la boucle permettent de contrôler le déplacement du point, la mise à jour des distances, la carte plein écran, la suspension du recentrage par glissement, le bouton Recentrer et la sortie par Arrêter. Le simulateur est exclu de la publication.
 - Aucun test de position réelle, de réception en forêt, d’appui long sur iPhone physique ou d’import dans une application tierce. Les résultats d’un GPS réel dépendent du navigateur, de l’appareil et de la réception.
+
+## Version 2.4.0 — 29 décembre 2026
+
+- `npm run check` réussit avec 91 tests, dont 12 nouveaux sur les parcours linéaires, les raccords et la composition.
+- Sur Chromium, fiche de la liaison Abbaye – Centre Sportif (VLV6) dans une fenêtre de 390 × 844 px. L’aller affiche 4 km, l’aller-retour 7,9 km, le retour 4 km. Aucune largeur excédentaire.
+- Sur les données de Genappe du dépôt, VLV6 et Autour de l’Abbaye donnent une boucle de 9 225 m avec 3 252 m d’accès emprunté dans chaque sens. À Bousval, La Falise, Les Marais de la Dyle, Arichot, Le Point du Jour et Le Tour de Bousval donnent trois circuits de 9,4, 15,1 et 24,2 km. Chaque circuit utilise les cinq tracés et produit un seul segment GPX.
+- Les essais synthétiques distinguent les carrefours des croisements sans sommet commun. Une coupure de 36 m reste bloquée sans raccord utilisable. Quand le chemin de liaison est disponible, son point intermédiaire est conservé.
+- Ces essais ne couvrent ni un téléphone physique, ni un import dans Komoot, ni le balisage sur le terrain.

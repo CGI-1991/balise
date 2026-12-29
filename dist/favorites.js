@@ -1,7 +1,7 @@
 // Store a compact local snapshot, independent of the current search radius.
 // Composite circuits keep their existing storage so earlier saves remain visible.
 const KEY='balise-favorites-v1';
-const fields=['id','kind','key','ref','name','marking','marked','group','symbol_id','paths','length','originalLength','form','loop','surface','tags','directed','isContinuous','nearest','loadedAt','customStart','reversed'];
+const fields=['id','kind','key','ref','name','marking','marked','group','symbol_id','paths','length','originalLength','form','loop','surface','tags','directed','isContinuous','nearest','loadedAt','customStart','reversed','linearMode','links','sourceRoutes'];
 const point=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85;
 export function favorites(store){
   try{

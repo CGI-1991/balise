@@ -1,4 +1,4 @@
-import {progress,watchTrip} from './outing.js?v=2.3.0';
+import {progress,watchTrip} from './outing.js?v=2.4.0';
 
 const metric=m=>m>=1000?(m/1000).toLocaleString('fr-BE',{maximumFractionDigits:1})+' km':Math.round(m)+' m';
 export function createFollow({map,leaflet:L,notify,restore}){

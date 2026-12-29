@@ -1,4 +1,4 @@
-# Balise — version 2.3
+# Balise — version 2.4
 
 Carte de découverte de parcours balisés, application statique en français, sans compte applicatif et sans API payante pour l’usage personnel non commercial.
 
@@ -37,18 +37,25 @@ Le mode paysage partage la carte et la fiche sur deux colonnes. Les tailles tien
 
 ## Composer une boucle
 
-1. Choisir un parcours puis **Combiner sur la carte**. La carte montre en transparence les parcours chargés et filtrés qui partagent un tronçon avec la sélection. On peut aussi commencer par **Ma boucle → Choisir sur la carte**.
-2. Toucher une ligne ou sa vignette. En cas de superposition, préciser le parcours dans la liste. Une variante s’ouvre directement si le calcul aboutit. Les distances permettent de basculer entre les variantes. Fermer la fiche pour ajouter un troisième parcours ou annuler le dernier ajout.
-3. **Ma boucle** conserve le réglage du départ et la sélection par **+**. Les intervalles de distance et de D+ s’appliquent aux variantes. Un tronçon commun ne garantit pas la possibilité de former une boucle avec tous les parcours choisis.
+1. Choisir un parcours puis **Combiner sur la carte**. La carte montre en transparence les parcours chargés et filtrés qui rejoignent la sélection à un point commun ou par une courte liaison. On peut aussi commencer par **Ma boucle → Choisir sur la carte**.
+2. Toucher une ligne ou sa vignette. En cas de superposition, préciser le parcours dans la liste. Une variante s’ouvre directement si le calcul aboutit. Les distances permettent de basculer entre les variantes. Fermer la fiche pour ajouter un parcours supplémentaire, jusqu’à cinq ou annuler le dernier ajout.
+3. **Ma boucle** conserve le réglage du départ et la sélection par **+**. Les intervalles de distance et de D+ s’appliquent aux variantes. Une sélection encore ouverte est conservée pour ajouter les parcours manquants. Chaque variante utilise une portion de chacun des deux à cinq parcours choisis.
 4. **Détails du parcours** affiche les changements de balisage. Toucher un repère de la fiche pour cadrer la section correspondante. Le GPX reste accessible directement. **Informations et fiche hors ligne** contient le téléchargement du récapitulatif HTML.
 
-Les variantes sont des cycles du graphe des chemins sélectionnés, et non une fusion des fichiers bout à bout. Les seules intersections visuelles des lignes ne créent pas de jonction. La recherche est bornée (60 000 arêtes source, 7 000 visites de recherche de cycles, jusqu’à trois résultats et 200 km) et n’est pas exhaustive. Un accès à la boucle peut être repris à l’aller et au retour, exclusivement sur les chemins des sources ; sa distance est incluse et indiquée. Les contraintes de sens sont contrôlées selon l’activité. Pour la marche, le sens automobile seul sur les rues ordinaires est distingué des [restrictions piétonnes](https://wiki.openstreetmap.org/wiki/Key:oneway:foot). Une restriction explicite reconnue empêche la combinaison.
+Les variantes sont des cycles du graphe des chemins sélectionnés, et non une fusion des fichiers bout à bout. Les seules intersections visuelles des lignes ne créent pas de jonction. La recherche est bornée (60 000 arêtes source, 14 000 visites de recherche de cycles, jusqu’à trois résultats et 200 km) et n’est pas exhaustive. Un accès à la boucle peut être repris à l’aller et au retour, exclusivement sur les chemins des sources ; sa distance est incluse et indiquée. Les contraintes de sens sont contrôlées selon l’activité. Pour la marche, le sens automobile seul sur les rues ordinaires est distingué des [restrictions piétonnes](https://wiki.openstreetmap.org/wiki/Key:oneway:foot). Une restriction explicite reconnue empêche la combinaison.
 
 Les jonctions reposent sur les coordonnées des données cartographiques ; elles ne certifient ni les restrictions d’accès ni la praticabilité sur place. Les sens non renseignés ne sont pas inférés. Les boucles enregistrées (10 au maximum) restent dans le stockage de ce navigateur : ni compte ni synchronisation entre appareils. Pour partager une composition, transmettre son GPX et son roadbook. Le hash de la page ne contient pas la géométrie des compositions.
 
 ## GPX et continuité
 
-Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Pour une boucle déclarée dans OSM dont les chemins forment déjà un réseau connecté contenant un cycle, il reprend les petites portions nécessaires aux retours et passages communs. Les jonctions impaires sont appariées par les plus courts chemins de la source, puis parcourues en une boucle unique. Aucun raccord à vol d’oiseau ou chemin extérieur à la source n’est ajouté. La carte, la distance, le relief et le GPX utilisent tous cette même géométrie corrigée.
+Sur un parcours linéaire continu, **Aller**, **Retour** et **Aller-retour** changent ensemble la carte, le départ, le relief, le suivi et le fichier GPX. Le demi-tour apparaît une seule fois dans le segment unique. En présence d’une restriction de sens reconnue, seul le sens source est proposé.
+
+- Si de petites branches empêchent une chaîne continue, Balise cherche le plus long des plus courts chemins entre extrémités. L’axe retenu doit couvrir au moins 75 % du réseau. Les branches omises sont limitées à 500 m par arête du graphe compact et 1 500 m au total. La fiche signale ces omissions. Cette sélection géométrique ne garantit pas la variante officielle.
+- Pour réparer une coupure ou composer avec un linéaire, Balise peut emprunter jusqu’à **150 m par raccord**, mesurés sur un autre itinéraire chargé de la même activité, entre des points partagés. Ces liaisons sont en tirets gris sur la carte et incluses dans le GPX. Leur cumul est limité à 500 m et à 20 % de la longueur initiale pour une réparation, ou de la longueur finale pour une composition. Aucun nouveau service de routage n’est nécessaire.
+- Une simple proximité ou un croisement visuel ne suffit pas. Si la chaîne reste discontinue, le téléchargement est bloqué.
+
+
+Le moteur conserve une séquence source déjà continue, y compris les aller-retours. Sinon, il remet les tronçons en ordre et dans le bon sens par connectivité réelle. Pour une boucle déclarée dans OSM dont les chemins forment déjà un réseau connecté contenant un cycle, il reprend les petites portions nécessaires aux retours et passages communs. Les jonctions impaires sont appariées par les plus courts chemins de la source, puis parcourues en une boucle unique. Aucun raccord à vol d’oiseau n’est ajouté. La carte, la distance, le relief et le GPX utilisent tous cette même géométrie corrigée.
 
 Les reprises automatiques sont limitées à 20 % de la longueur et 1 500 m, avec au plus 12 jonctions impaires et 20 000 arêtes. Les relations à sens unique explicite et les réseaux points-nœuds ne sont pas corrigés par reprise en sens inverse. Lorsque la source énumère déjà les deux passages en désordre, le moteur teste leur remise en ordre avant de proposer des reprises supplémentaires. En l’absence de déclaration de boucle, la reprise est limitée à une impasse courte sur un circuit comportant deux jonctions impaires (maximum 8 % et 400 m), hors grands itinéraires et liaisons identifiées. Une simple ligne ouverte n’est pas refermée artificiellement. Les composants réellement séparés restent signalés : le GPX unique est indisponible si un enchaînement fiable ne peut pas être reconstitué. L’interface ne propose plus d’export par morceaux.
 
@@ -108,6 +115,7 @@ Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès
 | `dist/outing.js`, `dist/follow.js` | Départ, sens, profil, repères et suivi GPS |
 | `dist/favorites.js` | Favoris locaux des parcours simples |
 | `dist/core.js` | Données des parcours, filtres de base et export GPX |
+| `dist/linear.js`, `dist/links.js` | Sens des linéaires, micro-variantes et liaisons cartographiées |
 | `dist/geometry.js` | Réparation, connectivité et reprise minimale des passages communs |
 | `dist/composer.js` | Cycles, variantes et changements de balisage |
 | `dist/elevation.js` | Échantillonnage, profils, altitudes et cumuls |
