@@ -23,5 +23,8 @@ export function sourceProfile(route,data){
   return makeProfile(sections,'Waymarked Trails · modèle de terrain');
 }
 export function altitudeAt(profile,pathIndex,along){
-  const section=profile?.sections?.[pathIndex];if(!section?.length)return null;let lo=0,hi=section.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(section[mid].distance<along)lo=mid;else hi=mid;}const a=section[lo],b=section[hi];if(!usable(a.elevation)||!usable(b.elevation))return null;const t=Math.max(0,Math.min(1,(along-a.distance)/(b.distance-a.distance||1)));return a.elevation+(b.elevation-a.elevation)*t;
+  const section=profile?.sections?.[pathIndex];if(!section?.length)return null;let lo=0,hi=section.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(section[mid].distance<along)lo=mid;else hi=mid;}const a=section[lo],b=section[hi];
+  if(Math.abs(along-a.distance)<.0001&&usable(a.elevation))return a.elevation;
+  if(Math.abs(along-b.distance)<.0001&&usable(b.elevation))return b.elevation;
+  if(!usable(a.elevation)||!usable(b.elevation))return null;const t=Math.max(0,Math.min(1,(along-a.distance)/(b.distance-a.distance||1)));return a.elevation+(b.elevation-a.elevation)*t;
 }

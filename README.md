@@ -1,4 +1,4 @@
-# Balise — version 2.4
+# Balise — version 2.5
 
 Carte de découverte de parcours balisés, application statique en français, sans compte applicatif et sans API payante pour l’usage personnel non commercial.
 
@@ -44,7 +44,7 @@ Le mode paysage partage la carte et la fiche sur deux colonnes. Les tailles tien
 
 Les variantes sont des cycles du graphe des chemins sélectionnés, et non une fusion des fichiers bout à bout. Les seules intersections visuelles des lignes ne créent pas de jonction. La recherche est bornée (60 000 arêtes source, 14 000 visites de recherche de cycles, jusqu’à trois résultats et 200 km) et n’est pas exhaustive. Un accès à la boucle peut être repris à l’aller et au retour, exclusivement sur les chemins des sources ; sa distance est incluse et indiquée. Les contraintes de sens sont contrôlées selon l’activité. Pour la marche, le sens automobile seul sur les rues ordinaires est distingué des [restrictions piétonnes](https://wiki.openstreetmap.org/wiki/Key:oneway:foot). Une restriction explicite reconnue empêche la combinaison.
 
-Les jonctions reposent sur les coordonnées des données cartographiques ; elles ne certifient ni les restrictions d’accès ni la praticabilité sur place. Les sens non renseignés ne sont pas inférés. Les boucles enregistrées (10 au maximum) restent dans le stockage de ce navigateur : ni compte ni synchronisation entre appareils. Pour partager une composition, transmettre son GPX et son roadbook. Le hash de la page ne contient pas la géométrie des compositions.
+Les jonctions reposent sur les coordonnées des données cartographiques ; elles ne certifient ni les restrictions d’accès ni la praticabilité sur place. Les sens non renseignés ne sont pas inférés. Les boucles enregistrées restent dans le navigateur, sans compte ni synchronisation entre appareils. Pour partager une composition, transmettre son GPX et son roadbook. Le hash de la page ne contient pas la géométrie des compositions.
 
 ## GPX et continuité
 
@@ -69,11 +69,21 @@ Le profil est échantillonné dans l’ordre du tracé réparé, séparément po
 
 Les profils partiels restent visibles avec leur couverture. Le D+ global reste absent si moins de 98 % de la longueur est couverte. Les cumuls utilisent un seuil de 5 m et un arrondi à 10 m ; les morceaux ne créent pas de montée artificielle entre leurs altitudes respectives. Aucune valeur manquante n’est remplacée par zéro. Le modèle de secours dépend du réseau et de sa disponibilité.
 
+## Mes parcours et import GPX
+
+Le cœur de l’en-tête ouvre **Mes parcours**. Choisir l’activité puis **Importer un GPX**. La trace est enregistrée automatiquement sur cet appareil si le stockage est disponible. Les favoris et boucles combinées s’ajoutent avec le cœur de la fiche. Le menu **•••** permet de renommer ou supprimer une entrée.
+
+- Le lecteur reconnaît les traces GPX (trk) et itinéraires (rte) XML, y compris les espaces de noms GPX 1.0 et 1.1. Limites de 15 Mo et 60 000 points. Les segments successifs doivent partager leur extrémité. Les points isolés, déclarations d’entités et fichiers discontinus sont refusés. Les points successifs identiques sont dédoublonnés. Le GPX réexporté conserve le chemin et ses altitudes exploitables. Les heures, extensions, capteurs, métadonnées et repères personnels du fichier ne sont pas archivés.
+- La recherche utilise l’activité sélectionnée et les zones traversées par le GPX, indépendamment de la carte courante. Elle sollicite Waymarked Trails sur un maximum de huit emprises et de 60 fiches supplémentaires, en plus des données déjà chargées. Le fichier reste dans le navigateur. Les cartes et pictogrammes utilisent les sources habituelles. Pour un GPX dépourvu de profil, **Estimer le relief** permet d’envoyer des points échantillonnés à Open-Meteo.
+- La détection compare les directions et les distances le long du chemin. Elle privilégie les portions communes continues. Le seuil usuel de 80 m descend à 40 m sur des segments très proches avec au moins trois arêtes consécutives et s’adapte aux tracés très courts. Un même chemin peut porter plusieurs balisages. Un seul est affiché par section. Les correspondances restent des estimations et ne garantissent pas la présence des panneaux ni leur sens de lecture.
+- Le pourcentage indique la longueur du GPX associée à un balisage connu. Les sections sans correspondance sont en pointillés gris et portent la mention « Suivre le GPX ». En cas d’indisponibilité, de limite atteinte ou si on choisit **Ouvrir sans attendre**, le résultat peut être partiel. Le tracé reste utilisable même sans balisage identifié.
+- Les données sont stockées dans IndexedDB, séparément du cache temporaire. La première ouverture reprend les anciens favoris et boucles, puis retire l’ancienne collection seulement après copie complète. Il n’y a plus de plafond applicatif de dix boucles. L’espace disponible dépend du navigateur. Effacer les données du site peut supprimer les parcours. Garder les fichiers originaux et exporter les tracés importants.
+
 ## Départ, sens et favoris
 
 - Ouvrir un parcours, puis **Détails du parcours → Déplacer le départ** et toucher le tracé. Un appui long sur la carte, si le navigateur le reconnaît, ou un clic droit effectue aussi cette opération. Elle est réservée aux circuits fermés. Le point est projeté sur le segment choisi. Un toucher éloigné est refusé. La lettre **D** indique le départ.
 - **Inverser le sens** retourne une trace continue, sauf restriction de sens reconnue. Les flèches représentent l’ordre de la trace. Les panneaux et restrictions sur le terrain restent prioritaires. Le profil, les changements de balisage et le GPX suivent le nouvel ordre. **Rétablir** revient à la version ouverte initialement.
-- Toucher le cœur dans la fiche pour conserver le parcours, et le cœur dans l’en-tête pour retrouver les favoris, y compris les boucles déjà enregistrées. Les changements de départ et de sens d’un favori sont conservés dans le navigateur. Les tracés mémorisés restent un instantané. Le profil d’un parcours simple est recalculé à la réouverture selon les données disponibles. Les favoris dépendent du stockage local, sans synchronisation entre appareils. Ils ne constituent pas une carte hors ligne.
+- Toucher le cœur dans la fiche pour conserver le parcours, et le cœur dans l’en-tête pour retrouver les favoris, y compris les boucles déjà enregistrées. Les changements de départ et de sens d’un favori sont conservés dans le navigateur. Les tracés mémorisés restent un instantané. Un profil manquant peut être recalculé à la réouverture d’un favori selon les données disponibles. Les favoris dépendent du stockage local, sans synchronisation entre appareils. Ils ne constituent pas une carte hors ligne.
 - Le lien de recherche ne contient ni le nouveau départ ni l’inversion. Pour transmettre le parcours modifié, exporter son GPX.
 
 ## GPS et fiche de parcours
@@ -115,7 +125,8 @@ Ouvrir http://127.0.0.1:5173. Aucun `npm install` n’est nécessaire. Un accès
 | --- | --- |
 | `dist/app.js` | Carte, recherche, navigation, filtres et cache |
 | `dist/outing.js`, `dist/follow.js` | Départ, sens, profil, repères et suivi GPS |
-| `dist/favorites.js` | Favoris locaux des parcours simples |
+| `dist/library.js`, `dist/favorites.js` | Bibliothèque locale et reprise des anciens favoris |
+| `dist/gpx.js` | Lecture des imports et reconnaissance des balisages |
 | `dist/core.js` | Données des parcours, filtres de base et export GPX |
 | `dist/linear.js`, `dist/links.js` | Sens des linéaires, micro-variantes et liaisons cartographiées |
 | `dist/geometry.js` | Réparation, connectivité et reprise minimale des passages communs |

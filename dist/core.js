@@ -1,8 +1,8 @@
-import {linearSpine,linearEligible,modeOf,modes} from './linear.js?v=2.4.0';
-import {identifyShape} from './shape.js?v=2.4.0';
+import {linearSpine,linearEligible,modeOf,modes} from './linear.js?v=2.5.0';
+import {identifyShape} from './shape.js?v=2.5.0';
 import {repairPaths,pathLength,rotateLoop,distance as edgeDistance} from './geometry.js?v=2.4.0';
 import {symbolDescription} from './symbols.js?v=2.4.0';
-import {sourceProfile,altitudeAt} from './elevation.js?v=2.4.0';
+import {sourceProfile,altitudeAt} from './elevation.js?v=2.5.0';
 export const EARTH = 6371008.8;
 export const API = {
   hiking: 'https://hiking.waymarkedtrails.org/api/v1',
@@ -112,7 +112,7 @@ export function toGPX(route,{pathIndex=null}={}) {
   const segments=selected.map(index=>{let along=0;return '<trkseg>'+paths[index].map((c,i)=>{if(i)along+=edgeDistance(paths[index][i-1],c);const altitude=altitudeAt(route.profile,index,along);return `<trkpt lat="${c[1].toFixed(7)}" lon="${c[0].toFixed(7)}">${Number.isFinite(altitude)?`<ele>${altitude.toFixed(1)}</ele>`:''}</trkpt>`;}).join('')+'</trkseg>';}).join('');
   const junctions=(route.junctions||[]).map(j=>`<wpt lat="${j.point[1].toFixed(7)}" lon="${j.point[0].toFixed(7)}"><name>${e(j.name)}</name><desc>${e(j.marking)} · km ${(j.distance/1000).toFixed(2)}</desc></wpt>`).join('');
   const linkLength=route.linkLength||route.geometryAudit?.linkLength||0;
-  const note=(route.geometryAudit?.omitted?' Axe principal retenu, '+Math.round(route.geometryAudit.omitted)+' m de branches alternatives écartées.':'')+
+  const note=(route.imported?' Tracé personnel. Balisages estimés par proximité.'+(route.partialSearch?' Recherche partielle.':''):'')+(route.geometryAudit?.omitted?' Axe principal retenu, '+Math.round(route.geometryAudit.omitted)+' m de branches alternatives écartées.':'')+
     (linkLength?' Liaison cartographiée incluse ('+Math.round(linkLength*(route.linearMode==='both'?2:1))+' m).':'');
   const sources=route.sourceRoutes||[{id:route.id,kind:route.kind}];
   const sourceLinks=sources.filter(x=>/^\d+$/.test(String(x.id))).map(x=>`<link href="https://www.openstreetmap.org/relation/${x.id}"/>`).join('');

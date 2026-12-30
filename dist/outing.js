@@ -1,5 +1,5 @@
 import {distance,pathLength} from './geometry.js?v=2.4.0';
-import {altitudeAt,makeProfile} from './elevation.js?v=2.4.0';
+import {altitudeAt,makeProfile} from './elevation.js?v=2.5.0';
 
 // Projection on one real edge. Keep its index to distinguish different
 // passages through a junction and to split the correct coloured section.
@@ -44,7 +44,7 @@ function regroup(edges){
     const p=pieces.at(-1),d=distance(a,b);
     p.points.push(b);p.length+=d;total+=d;p.end=total;
   }
-  const junctions=pieces.map((p,i)=>({point:p.points[0],distance:p.start,name:i?'Suivre '+p.name:'Départ',marking:p.marking,color:p.color}));
+  const junctions=pieces.map((p,i)=>({point:p.points[0],distance:p.start,name:i?(p.unknown?p.name:'Suivre '+p.name):'Départ',marking:p.marking,color:p.color}));
   return {pieces,junctions};
 }
 export function editTrip(route,{start=null,reverse=false},center){

@@ -1,6 +1,6 @@
 import {networkOf,compactNetwork,shortestPath,pathLength,distance,repairPaths} from './geometry.js?v=2.4.0';
-import {altitudeAt,makeProfile} from './elevation.js?v=2.4.0';
-import {editTrip} from './outing.js?v=2.4.0';
+import {altitudeAt,makeProfile} from './elevation.js?v=2.5.0';
+import {editTrip} from './outing.js?v=2.5.0';
 
 // A small fork, duplicate alternative or short spur can make a through
 // itinerary non-Eulerian. Keep a single continuous terminal-to-terminal

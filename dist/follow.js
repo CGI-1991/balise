@@ -1,6 +1,6 @@
-import {progress,watchTrip} from './outing.js?v=2.4.0';
+import {progress,watchTrip} from './outing.js?v=2.5.0';
 
-import {symbolHTML} from './panels.js?v=2.4.0';
+import {symbolHTML} from './panels.js?v=2.5.0';
 import {distance} from './geometry.js?v=2.4.0';
 import {nodeKey} from './links.js?v=2.4.0';
 

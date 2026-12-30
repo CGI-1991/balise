@@ -46,6 +46,7 @@ export function identifyShape(audit,tags={}){
   return {shape:share>=.70?'return':share>=.25?'mixed':'loop',share,near,gap,announced};
 }
 export function shapeLabel(r){
+  if(r.imported)return 'GPX importé · '+(r.form?.shape==='return'?'Aller-retour':r.geometryAudit.closed?'Boucle':'Tracé ouvert');
   if(r.kind==='composite')return 'Boucle combinée';
   const s=r.form||{};
   if(s.shape==='incomplete')return s.announced?'Boucle annoncée · à vérifier':'Tracé à vérifier';

@@ -123,3 +123,11 @@ Limite : les cadres reproduisent les dimensions CSS, pas un appareil iOS physiqu
 
 - 94 tests automatisés réussis. Les essais de suivi couvrent le pictogramme d’un parcours simple, les changements de section, le sens inversé, les liaisons et la position incertaine.
 - Dans Chromium, simulation GPS du passage du losange vert à l’anneau bleu et d’une précision dégradée. Sur des largeurs de 320, 375 et 390 px, les pictogrammes SVG mesurent 50 px dans un cadre de 56 px et le bandeau ne déborde pas. Essais sans téléphone physique.
+
+## Version 2.5.0 — 30 décembre 2026
+
+- `npm run check` réussit avec 109 tests dont 15 nouveaux. Les cas couvrent les sentiers parallèles, croisements, sens inversé, balisages superposés, données manquantes, repères GPS, altitude partielle et anciennes sauvegardes.
+- Sur la boucle de 9,39 km de Bousval reconstruite depuis les données du dépôt, les cinq balisages sont retrouvés, y compris un passage de 63 m partagé entre trois parcours. Inverser l’ordre de réception des sources donne le même résultat.
+- Douze contrôles complémentaires dans Chromium sur le lecteur XML et IndexedDB. Les essais incluent le GPX 1.0 avec préfixe, le GPX 1.1, le rejet des entrées invalides, la migration locale, le réexport et la suppression ciblée après 13 enregistrements.
+- Essai de la fiche sur 375 px de large. Import du parcours VLV6 puis renommage et rechargement. Import VTT des Balcons de La Bresse sur une carte centrée sur Genappe. Le n° 01 est reconnu sur les 12,8 km. Après inversion, rechargement et export, les 604 coordonnées et leurs 604 altitudes concordent avec la source inversée dans un unique segment. Refus explicite d’un GPX à deux segments disjoints.
+- Ces tracés de référence proviennent des mêmes données OSM que la recherche. Les taux de correspondance ne permettent pas de prédire le résultat d’un enregistrement GPS bruité. Aucun essai en randonnée ou sur iPhone physique.
